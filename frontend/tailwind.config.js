@@ -34,8 +34,33 @@ module.exports = {
         wiggle: "wiggle 1s ease-in-out 500ms forwards",
         shimmer: "shimmer 2s ease-in-out infinite",
         "draw-reveal": "draw-reveal 400ms ease-out",
+        "wrapped-rise": "wrapped-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        "wrapped-pop": "wrapped-pop 800ms cubic-bezier(0.2, 0.8, 0.2, 1.2) both",
+        "wrapped-grow-x": "wrapped-grow-x 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        "wrapped-grow-y": "wrapped-grow-y 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        "wrapped-float": "wrapped-float 6s ease-in-out infinite",
       },
       keyframes: {
+        "wrapped-rise": {
+          "0%": { transform: "translateY(32px)", opacity: "0" },
+          "100%": { transform: "translateY(0)", opacity: "1" },
+        },
+        "wrapped-pop": {
+          "0%": { transform: "scale(0.3) rotate(-8deg)", opacity: "0" },
+          "100%": { transform: "scale(1) rotate(0deg)", opacity: "1" },
+        },
+        "wrapped-grow-x": {
+          "0%": { transform: "scaleX(0)" },
+          "100%": { transform: "scaleX(1)" },
+        },
+        "wrapped-grow-y": {
+          "0%": { transform: "scaleY(0)" },
+          "100%": { transform: "scaleY(1)" },
+        },
+        "wrapped-float": {
+          "0%, 100%": { transform: "translate(0, 0) scale(1)" },
+          "50%": { transform: "translate(6%, -4%) scale(1.08)" },
+        },
         "draw-reveal": {
           "0%": { transform: "scale(0.7)", opacity: "0" },
           "60%": { transform: "scale(1.05)", opacity: "1" },

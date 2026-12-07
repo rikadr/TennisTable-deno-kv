@@ -42,6 +42,30 @@ const list = (...items: string[]): ChangelogBlock => ({ kind: "list", items });
  */
 export const CHANGELOG_POSTS: ChangelogPost[] = [
   {
+    slug: "wrapped-2026",
+    title: "Wrapped 2026: a summary of your year",
+    date: "2026-12-07",
+    tags: ["new-feature"],
+    summary:
+      "Each player has a Wrapped: a set of full-screen slides that show the year of the player. Open it with the Wrapped 2026 button on the player page.",
+    body: [
+      text(
+        "The player page shows a Wrapped 2026 button when the player played 1 or more games in 2026. The slides go forward automatically. Tap the right side for the next slide and the left side for the previous slide. Hold to pause.",
+      ),
+      list(
+        "Games played, days played, and your position in the league by games played.",
+        "Wins, win rate and the longest win streak.",
+        "Your top 5 opponents, your nemesis and the opponent you beat most.",
+        "The change of your rating, your peak rating and your biggest upset win.",
+        "Your favorite month, day and hour, and the points, sets and achievements of the year.",
+        "Tournaments, your best season rank, and your table personality.",
+      ),
+      text(
+        "The last slide is a summary card with a Share button. In December, Wrapped shows the current year. From January to November, it shows the previous year.",
+      ),
+    ],
+  },
+  {
     slug: "game-details-after-values-with-a-late-score",
     title: "Correct values on game details when a player adds or changes a score later",
     date: "2026-11-26",
