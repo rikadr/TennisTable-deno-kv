@@ -1,6 +1,6 @@
 import { TennisTable } from "../../client/client-db/tennis-table";
 import { EventType, EventTypeEnum } from "../../client/client-db/event-store/event-types";
-import { isWrappedSeason, wrappedBannerData } from "./wrapped-banner";
+import { isWrappedSeason, wrappedBannerYear } from "./wrapped-banner";
 
 let eventTime = 0;
 
@@ -28,7 +28,7 @@ describe("isWrappedSeason", () => {
   });
 });
 
-describe("wrappedBannerData", () => {
+describe("wrappedBannerYear", () => {
   const events: EventType[] = [
     playerEvent("a", "Alice"),
     playerEvent("b", "Bob"),
@@ -41,23 +41,19 @@ describe("wrappedBannerData", () => {
   ];
   const tt = new TennisTable({ events });
 
-  it("lists the players with games in the year, with the most games first", () => {
-    const data = wrappedBannerData(tt, new Date(2026, 11, 7).getTime());
-    expect(data?.year).toBe(2026);
-    expect(data?.players.map((p) => p.id)).toEqual(["a", "b", "c"]);
+  it("uses the current year in December", () => {
+    expect(wrappedBannerYear(tt, new Date(2026, 11, 7).getTime())).toBe(2026);
   });
 
   it("uses the previous year in January", () => {
-    const data = wrappedBannerData(tt, new Date(2026, 0, 10).getTime());
-    expect(data?.year).toBe(2025);
-    expect(data?.players.map((p) => p.id)).toEqual(["a", "d"]);
+    expect(wrappedBannerYear(tt, new Date(2026, 0, 10).getTime())).toBe(2025);
   });
 
   it("shows nothing outside December and January", () => {
-    expect(wrappedBannerData(tt, new Date(2026, 5, 1).getTime())).toBeUndefined();
+    expect(wrappedBannerYear(tt, new Date(2026, 5, 1).getTime())).toBeUndefined();
   });
 
   it("shows nothing when no player has a game in the year", () => {
-    expect(wrappedBannerData(tt, new Date(2027, 11, 1).getTime())).toBeUndefined();
+    expect(wrappedBannerYear(tt, new Date(2027, 11, 1).getTime())).toBeUndefined();
   });
 });
