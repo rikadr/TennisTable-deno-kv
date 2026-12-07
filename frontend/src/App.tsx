@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./common/query-client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AddPlayerPage } from "./pages/add-player/add-player-page";
+import { WrappedPage } from "./pages/wrapped/wrapped-page";
 import { ComparePlayersPage } from "./pages/compare-players-page";
 import { MyPage } from "./pages/my-page";
 import { LoginPage } from "./pages/login";
@@ -107,6 +108,7 @@ function App() {
                           <Route path="/leader-board" element={<Navigate to="/dashboard" />} />
                           <Route path="/dashboard" element={<DashboardPage />} />
                           <Route path="/player/:name" element={<PlayerPage />} />
+                          <Route path="/player/:name/wrapped" element={<WrappedPage />} />
                           <Route path="/compare" element={<ComparePage />} />
                           <Route path="/1v1" element={<PvPPage />} />
                           <Route path="/compare-players" element={<ComparePlayersPage />} />

@@ -22,6 +22,7 @@ import { usePlayerLinkSearch } from "../../hooks/use-player-link-search";
 import { GameMarkers } from "../game/game-markers";
 import { GameScoreLink } from "../game/game-score-link";
 import { WaitForAchievements } from "../../common/wait-for-achievements";
+import { wrappedYearAt } from "../../client/client-db/wrapped";
 
 type TabType = "overview" | "games" | "statistics" | "achievements" | "predictions" | "season";
 const tabs: { id: TabType; label: string }[] = [
@@ -67,6 +68,9 @@ export const PlayerPage: React.FC = () => {
       return newParams;
     });
   };
+
+  const wrappedYear = wrappedYearAt(Date.now());
+  const hasWrapped = !!playerId && context.wrapped.hasWrapped(playerId, wrappedYear);
 
   const isAdmin = session.isAuthenticated && session.sessionData?.role === "admin";
 
@@ -125,6 +129,14 @@ export const PlayerPage: React.FC = () => {
                   </div>
                 )}
               </div>
+              {hasWrapped && (
+                <Link
+                  to={`/player/${playerId}/wrapped?year=${wrappedYear}`}
+                  className="inline-flex items-center gap-1.5 mt-3 px-4 py-1.5 text-sm font-bold rounded-full bg-tertiary-background text-tertiary-text ring-2 ring-tertiary-text/30 hover:bg-tertiary-background/80 transition-colors"
+                >
+                  🎁 Wrapped {wrappedYear}
+                </Link>
+              )}
             </div>
             <p className="text-2xl md:text-3xl font-bold">
               {fmtNum(summary.elo)} <span className="text-base font-light">points</span>

@@ -42,6 +42,35 @@ const list = (...items: string[]): ChangelogBlock => ({ kind: "list", items });
  */
 export const CHANGELOG_POSTS: ChangelogPost[] = [
   {
+    slug: "wrapped-2026",
+    title: "Wrapped 2026: a summary of your year",
+    date: "2026-12-07",
+    tags: ["new-feature"],
+    summary:
+      "Each player has a Wrapped: a set of full-screen slides that show the year of the player. Open it with the Wrapped 2026 button on the player page.",
+    body: [
+      text(
+        "The player page shows a Wrapped 2026 button when the player played 1 or more games in 2026. Tap the right side for the next slide and the left side for the previous slide.",
+      ),
+      list(
+        "Games played, days played, and your position in the league by games played.",
+        "Wins, win rate, and your rank over the year. The slide shows the day you became ranked.",
+        "Your top 5 opponents, your new opponents, your nemesis and the opponent you beat most.",
+        "Your twin: the player with the year most like yours.",
+        "The change of your rating, your biggest upset win and your most painful loss.",
+        "Your games per month and per hour, and the points and sets of the year.",
+        "Your achievements of the year and the rarest of them.",
+        "Tournaments, your best season rank, the change of your Hall of Fame score and rank, and your table personality.",
+      ),
+      text(
+        "The biggest upset and the most painful loss use the prediction model of the app. The win chance is the prediction just before the game, the same value as on the game details page. A game counts only when both players have 5 or more games before it and the prediction has a confidence of 10% or more.",
+      ),
+      text(
+        "The last slide is a summary card with a Share button. In December, Wrapped shows the current year. From January to November, it shows the previous year.",
+      ),
+    ],
+  },
+  {
     slug: "game-details-after-values-with-a-late-score",
     title: "Correct values on game details when a player adds or changes a score later",
     date: "2026-11-26",

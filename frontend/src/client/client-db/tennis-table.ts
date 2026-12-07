@@ -17,6 +17,7 @@ import { HallOfFame } from "./hall-of-fame";
 import { HallOfFameHistory } from "./hall-of-fame-history";
 import { Whr } from "./whr";
 import { GameTags } from "./game-tags";
+import { Wrapped } from "./wrapped";
 
 export class TennisTable {
   // --------------------------------------------------------------------------
@@ -60,6 +61,7 @@ export class TennisTable {
   hallOfFameHistory: HallOfFameHistory;
   whr: Whr;
   gameTags: GameTags;
+  wrapped: Wrapped;
 
   constructor(data: {
     events: EventType[];
@@ -90,6 +92,7 @@ export class TennisTable {
     this.hallOfFameHistory = new HallOfFameHistory(this);
     this.whr = new Whr(this);
     this.gameTags = new GameTags(this);
+    this.wrapped = new Wrapped(this);
   }
 
   /** Returns list of only active players */
