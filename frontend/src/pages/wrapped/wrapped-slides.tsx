@@ -348,13 +348,11 @@ const UpsetSlide: React.FC<{ context: TennisTable; wrapped: PlayerWrapped }> = (
           You won {plural(wrapped.upsetWins, "game")} with a win chance below 35% this year.
         </Rise>
       )}
-      {upset.gameId && (
-        <Rise delay={2_200} className="mt-6">
-          <Link to={`/game?gameId=${upset.gameId}`} className="underline font-bold">
-            See the game
-          </Link>
-        </Rise>
-      )}
+      <Rise delay={2_200} className="mt-6">
+        <Link to={`/game?time=${upset.playedAt}`} className="underline font-bold">
+          See the game
+        </Link>
+      </Rise>
       <Spacer />
     </>
   );

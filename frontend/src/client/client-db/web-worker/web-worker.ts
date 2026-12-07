@@ -59,7 +59,12 @@ export type WorkerMessage =
   | { type: "game-expected-score-change-result"; data: { playedAt: number; changes: ExpectedScoreChange[] } }
   | { type: "game-hall-of-fame-change-result"; data: { playedAt: number; changes: HallOfFameChange[] } }
   | { type: "start-achievements"; data: { events: EventType[]; referenceTime?: number } }
-  | { type: "achievements-result"; data: { snapshot: AchievementsSnapshot } };
+  | { type: "achievements-result"; data: { snapshot: AchievementsSnapshot } }
+  | { type: "start-wrapped-win-chances"; data: { events: EventType[]; playerId: string; year: number } }
+  | {
+      type: "wrapped-win-chances-result";
+      data: { playerId: string; year: number; winChances: [playedAt: number, winChance: number][] };
+    };
 
 // eslint-disable-next-line no-restricted-globals
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -171,6 +176,16 @@ function handleWorkerMessage(message: WorkerMessage) {
       postWorkerMessage({
         type: "game-hall-of-fame-change-result",
         data: { playedAt, changes: hallOfFameChangeAroundGame(states, playerIds) },
+      });
+      break;
+    }
+
+    case "start-wrapped-win-chances": {
+      const { events, playerId, year } = message.data;
+      const winChances = new TennisTable({ events }).wrapped.computeWinChances(playerId, year);
+      postWorkerMessage({
+        type: "wrapped-win-chances-result",
+        data: { playerId, year, winChances: [...winChances.entries()] },
       });
       break;
     }

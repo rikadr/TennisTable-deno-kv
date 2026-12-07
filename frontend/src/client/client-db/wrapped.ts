@@ -1,5 +1,8 @@
 import { Achievement, AchievementType } from "./achievements";
 import { Elo } from "./elo";
+import { PairStats } from "./pair-stats";
+import { PlayerStrengths } from "./player-strengths";
+import { Predictions } from "./predictions";
 import { TennisTable } from "./tennis-table";
 
 export type WrappedOpponent = { playerId: string; games: number; wins: number; losses: number };
@@ -8,11 +11,10 @@ export type WrappedPersonality = { id: string; icon: string; title: string; desc
 
 export type WrappedUpset = {
   opponent: string;
-  /** The win chance the player had before the game, 0 to 1. */
+  /** The predicted win chance the player had just before the game, 0 to 1. */
   winChance: number;
   pointsGained: number;
   playedAt: number;
-  gameId: string | undefined;
 };
 
 export type PlayerWrapped = {
@@ -76,6 +78,11 @@ export type PlayerWrapped = {
 
 /** A win with a win chance below this is an upset. */
 export const UPSET_WIN_CHANCE = 0.35;
+
+/** Fewest games each player must have before a game for its prediction to count. */
+export const PREDICTION_MIN_GAMES = 5;
+/** Lowest confidence of a prediction for it to count, 0 to 1. */
+export const PREDICTION_MIN_CONFIDENCE = 0.1;
 
 /** Fewest games against an opponent to be a nemesis or a favorite victim. */
 const RIVAL_MIN_GAMES = 3;
@@ -165,9 +172,11 @@ export function maxIndex(values: number[]): number {
   return values.reduce((best, value, index) => (value > values[best] ? index : best), 0);
 }
 
+/** The predicted win chance of the player before each win, keyed by the time of the game. */
+export type WrappedWinChances = ReadonlyMap<number, number>;
+
 export class Wrapped {
   private parent: TennisTable;
-  private cache = new Map<string, PlayerWrapped>();
 
   constructor(parent: TennisTable) {
     this.parent = parent;
@@ -181,23 +190,52 @@ export class Wrapped {
     );
   }
 
-  getPlayerWrapped(playerId: string, year: number): PlayerWrapped {
-    const key = `${playerId}-${year}-${this.parent.achievements.isReady}`;
-    const cached = this.cache.get(key);
-    if (cached) return cached;
-    const wrapped = this.#calculate(playerId, year);
-    this.cache.set(key, wrapped);
-    return wrapped;
+  /**
+   * The predicted win chance of the player just before each win of the year, from the prediction model (see
+   * {@link Predictions.getPredictedFraction}). A win without a prediction, for example against a new player, is
+   * left out. This is expensive: the model fits the strengths of all players again for each win. Run it in a web
+   * worker.
+   *
+   * A prediction counts only when both players have {@link PREDICTION_MIN_GAMES} games before the game, and the
+   * confidence is {@link PREDICTION_MIN_CONFIDENCE} or more. With less data the prediction is not reliable.
+   */
+  computeWinChances(playerId: string, year: number): WrappedWinChances {
+    const { start, end } = yearRange(year);
+    const allGames = this.parent.games;
+    const wins = allGames.filter((game) => game.winner === playerId && game.playedAt >= start && game.playedAt < end);
+    const winChances = new Map<number, number>();
+    if (wins.length === 0) return winChances;
+
+    const pairStats = new PairStats(wins[wins.length - 1].playedAt, allGames);
+    const strengths = new PlayerStrengths(pairStats);
+    // Newest first, because the stats can only rewind. Each fit starts from the fit before
+    for (let i = wins.length - 1; i >= 0; i--) {
+      const game = wins[i];
+      const before = game.playedAt - 1;
+      pairStats.rewindTo(before);
+      const predictions = new Predictions(this.parent, before, strengths);
+      if (predictions.getPlayerTotalGames(playerId) < PREDICTION_MIN_GAMES) continue;
+      if (predictions.getPlayerTotalGames(game.loser) < PREDICTION_MIN_GAMES) continue;
+      const fraction = predictions.getPredictedFraction(playerId, game.loser);
+      if (fraction && fraction.confidence >= PREDICTION_MIN_CONFIDENCE) {
+        winChances.set(game.playedAt, fraction.fraction);
+      }
+    }
+    return winChances;
   }
 
-  #calculate(playerId: string, year: number): PlayerWrapped {
+  /** The Wrapped of the player. Without `winChances`, the win chances are calculated here, which is expensive. */
+  getPlayerWrapped(playerId: string, year: number, winChances?: WrappedWinChances): PlayerWrapped {
+    return this.#calculate(playerId, year, winChances ?? this.computeWinChances(playerId, year));
+  }
+
+  #calculate(playerId: string, year: number, winChances: WrappedWinChances): PlayerWrapped {
     const { start, end } = yearRange(year);
     const inYear = (time: number) => time >= start && time < end;
 
     const summary = this.parent.leaderboard.getPlayerSummary(playerId);
     const allGames = summary.games;
     const games = allGames.filter((game) => inYear(game.time));
-    const gameIdsByTime = new Map(this.parent.games.map((game) => [game.playedAt, game.id]));
 
     // League
     const gamesPerPlayer = new Map<string, number>();
@@ -249,12 +287,13 @@ export class Wrapped {
       }
     }
 
-    // Upsets. A win gives K * (1 - win chance) points.
+    // Upsets
     let biggestUpset: WrappedUpset | undefined;
     let upsetWins = 0;
     for (const game of games) {
       if (game.result !== "win") continue;
-      const winChance = 1 - game.pointsDiff / Elo.K;
+      const winChance = winChances.get(game.time);
+      if (winChance === undefined) continue;
       if (winChance < UPSET_WIN_CHANCE) upsetWins++;
       if (!biggestUpset || winChance < biggestUpset.winChance) {
         biggestUpset = {
@@ -262,7 +301,6 @@ export class Wrapped {
           winChance,
           pointsGained: game.pointsDiff,
           playedAt: game.time,
-          gameId: gameIdsByTime.get(game.time),
         };
       }
     }

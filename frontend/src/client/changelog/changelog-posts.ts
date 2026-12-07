@@ -61,6 +61,9 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
         "Tournaments, your best season rank, and your table personality.",
       ),
       text(
+        "The biggest upset uses the prediction model of the app. The win chance is the prediction just before the game, the same value as on the game details page. A win counts only when both players have 5 or more games before it and the prediction has a confidence of 10% or more.",
+      ),
+      text(
         "The last slide is a summary card with a Share button. In December, Wrapped shows the current year. From January to November, it shows the previous year.",
       ),
     ],

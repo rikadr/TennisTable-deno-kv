@@ -102,21 +102,98 @@ describe("Wrapped", () => {
     expect(wrapped.opponentsFaced).toBe(2);
   });
 
-  it("finds the win with the lowest win chance as the biggest upset", () => {
+  it("finds the win with the lowest predicted win chance as the biggest upset", () => {
     const day = (d: number) => new Date(2026, 2, d, 12);
-    const events = [
-      ...players,
-      gameEvent("b", "c", day(1)),
-      gameEvent("b", "c", day(2)),
-      gameEvent("b", "c", day(3)),
-      gameEvent("b", "a", day(4)),
-      gameEvent("a", "b", day(5)),
-    ];
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026);
+    const events = [...players, gameEvent("a", "b", day(1)), gameEvent("a", "c", day(2)), gameEvent("a", "b", day(3))];
+    const winChances = new Map([
+      [day(1).getTime(), 0.3],
+      [day(2).getTime(), 0.2],
+      [day(3).getTime(), 0.6],
+    ]);
+    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, winChances);
 
-    expect(wrapped.biggestUpset?.opponent).toBe("b");
-    expect(wrapped.biggestUpset?.winChance).toBeLessThan(0.5);
-    expect(wrapped.biggestUpset?.gameId).toBe("game-105");
+    expect(wrapped.biggestUpset?.opponent).toBe("c");
+    expect(wrapped.biggestUpset?.winChance).toBe(0.2);
+    expect(wrapped.biggestUpset?.playedAt).toBe(day(2).getTime());
+    expect(wrapped.upsetWins).toBe(2);
+  });
+
+  it("shows no upset when every win had a win chance of 50% or more", () => {
+    const events = [...players, gameEvent("a", "b", new Date(2026, 2, 1, 12))];
+    const winChances = new Map([[new Date(2026, 2, 1, 12).getTime(), 0.7]]);
+    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, winChances);
+
+    expect(wrapped.biggestUpset).toBeUndefined();
+    expect(wrapped.upsetWins).toBe(0);
+  });
+
+  describe("computeWinChances", () => {
+    const players4 = [...players, playerEvent("d", "Dave")];
+    const at = (month: number, d: number) => new Date(2026, month, d, 12);
+
+    // A league at the end of 2025 where Bob is strong, Alice is average and Carol is weak. The results are
+    // mixed, because one-sided results give the prediction model little confidence
+    function leagueEvents(): EventType[] {
+      const events = [...players4];
+      for (let d = 1; d <= 28; d++) {
+        events.push(gameEvent(d % 4 === 0 ? "a" : "b", d % 4 === 0 ? "b" : "a", new Date(2025, 9, d, 12)));
+        events.push(gameEvent(d % 7 === 0 ? "c" : "b", d % 7 === 0 ? "b" : "c", new Date(2025, 10, d, 12)));
+        events.push(gameEvent(d % 4 === 0 ? "c" : "a", d % 4 === 0 ? "a" : "c", new Date(2025, 11, d, 12)));
+      }
+      return events;
+    }
+
+    it("predicts a low win chance for a win against a stronger player", () => {
+      const events = [...leagueEvents(), gameEvent("a", "b", at(2, 1))];
+      const tt = new TennisTable({ events });
+      const winChances = tt.wrapped.computeWinChances("a", 2026);
+
+      expect(winChances.get(at(2, 1).getTime())).toBeLessThan(0.35);
+    });
+
+    it("uses only the games before the game", () => {
+      const events = [...leagueEvents(), gameEvent("a", "b", at(2, 1))];
+      const winChanceAlone = new TennisTable({ events }).wrapped.computeWinChances("a", 2026).get(at(2, 1).getTime());
+      for (let d = 2; d <= 20; d++) events.push(gameEvent("a", "b", at(2, d)));
+      const winChanceWithLater = new TennisTable({ events }).wrapped
+        .computeWinChances("a", 2026)
+        .get(at(2, 1).getTime());
+
+      expect(winChanceAlone).toBeDefined();
+      expect(winChanceWithLater).toBeCloseTo(winChanceAlone!, 4);
+    });
+
+    it("leaves out a win when the opponent has fewer than 5 games before it", () => {
+      const events = leagueEvents();
+      // Dave loses 3 games to Carol and wins 3 against Alice. His 5th and 6th games are the wins against Alice
+      for (let d = 1; d <= 3; d++) events.push(gameEvent("c", "d", at(1, d)));
+      for (let d = 4; d <= 6; d++) events.push(gameEvent("d", "a", at(1, d)));
+      events.push(gameEvent("a", "d", at(1, 10)));
+      const winChances = new TennisTable({ events }).wrapped.computeWinChances("a", 2026);
+
+      // Dave has 6 games before the win of Alice
+      expect(winChances.has(at(1, 10).getTime())).toBe(true);
+
+      const fewer = [...leagueEvents(), gameEvent("c", "d", at(1, 1)), gameEvent("d", "a", at(1, 4))];
+      fewer.push(gameEvent("a", "d", at(1, 10)));
+      expect(new TennisTable({ events: fewer }).wrapped.computeWinChances("a", 2026).size).toBe(0);
+    });
+
+    it("leaves out a win when the prediction has a confidence below 10%", () => {
+      // Alice and Bob each have 5 games, but against Carol and Dave only. No games join them to each other
+      const events = [...players4];
+      for (let d = 1; d <= 5; d++) {
+        events.push(gameEvent("a", "c", at(0, d)));
+        events.push(gameEvent("b", "d", at(0, d + 10)));
+      }
+      events.push(gameEvent("a", "b", at(1, 1)));
+      const tt = new TennisTable({ events });
+      const before = new TennisTable({ events: events.slice(0, -1) });
+      const fraction = before.predictions.getPredictedFraction("a", "b");
+
+      expect(fraction === undefined || fraction.confidence < 0.1).toBe(true);
+      expect(tt.wrapped.computeWinChances("a", 2026).size).toBe(0);
+    });
   });
 
   it("counts sets, points and comebacks from the player's side", () => {
