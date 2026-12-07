@@ -1,14 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { classNames } from "../../common/class-names";
 
 export type WrappedTone = "primary" | "secondary" | "tertiary";
 
 export type WrappedSlide = { id: string; tone: WrappedTone; content: React.ReactNode };
-
-/** How long a slide shows before the story goes to the next slide. */
-export const SLIDE_DURATION_MS = 7_000;
-/** A press shorter than this is a tap. A longer press only pauses the story. */
-const TAP_MAX_MS = 250;
 
 const TONE_CLASSES: Record<WrappedTone, { slide: string; blob: string; bar: string }> = {
   primary: {
@@ -33,38 +28,9 @@ type Props = { slides: WrappedSlide[]; onClose: () => void };
 /** Full-screen slides, one at a time, like a story. Tap right for the next slide, tap left for the previous one. */
 export const WrappedStory: React.FC<Props> = ({ slides, onClose }) => {
   const [index, setIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const pressStart = useRef<number | undefined>(undefined);
-  const isLast = index === slides.length - 1;
 
-  const next = useCallback(() => {
-    setIndex((current) => Math.min(slides.length - 1, current + 1));
-    setProgress(0);
-  }, [slides.length]);
-  const previous = useCallback(() => {
-    setIndex((current) => Math.max(0, current - 1));
-    setProgress(0);
-  }, []);
-
-  // Advance the progress bar of the slide
-  useEffect(() => {
-    if (paused) return;
-    let frame = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const delta = now - last;
-      last = now;
-      setProgress((current) => Math.min(1, current + delta / SLIDE_DURATION_MS));
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [paused, index]);
-
-  useEffect(() => {
-    if (progress >= 1 && !isLast) next();
-  }, [progress, isLast, next]);
+  const next = useCallback(() => setIndex((current) => Math.min(slides.length - 1, current + 1)), [slides.length]);
+  const previous = useCallback(() => setIndex((current) => Math.max(0, current - 1)), []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -73,7 +39,7 @@ export const WrappedStory: React.FC<Props> = ({ slides, onClose }) => {
       else if (event.key === "Escape") onClose();
       else if (event.key === " ") {
         event.preventDefault();
-        setPaused((current) => !current);
+        next();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -91,26 +57,11 @@ export const WrappedStory: React.FC<Props> = ({ slides, onClose }) => {
 
   const isInteractive = (target: EventTarget) => target instanceof Element && !!target.closest("a,button");
 
-  const onPointerDown = (event: React.PointerEvent) => {
+  const onClick = (event: React.MouseEvent) => {
     if (isInteractive(event.target)) return;
-    pressStart.current = performance.now();
-    setPaused(true);
-  };
-
-  const onPointerUp = (event: React.PointerEvent) => {
-    if (pressStart.current === undefined) return;
-    const pressMs = performance.now() - pressStart.current;
-    pressStart.current = undefined;
-    setPaused(false);
-    if (pressMs > TAP_MAX_MS) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     if (event.clientX - bounds.left < bounds.width / 3) previous();
     else next();
-  };
-
-  const onPointerCancel = () => {
-    pressStart.current = undefined;
-    setPaused(false);
   };
 
   const slide = slides[index];
@@ -123,10 +74,7 @@ export const WrappedStory: React.FC<Props> = ({ slides, onClose }) => {
           "relative w-full h-full sm:h-[min(92vh,860px)] sm:w-auto sm:aspect-[9/16] sm:rounded-3xl overflow-hidden select-none touch-manipulation transition-colors duration-500",
           tone.slide,
         )}
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        onPointerLeave={onPointerCancel}
+        onClick={onClick}
         role="region"
         aria-roledescription="story"
         aria-label={`Slide ${index + 1} of ${slides.length}`}
@@ -153,22 +101,14 @@ export const WrappedStory: React.FC<Props> = ({ slides, onClose }) => {
           {slides.map((s, i) => (
             <div key={s.id} className={classNames("h-1 flex-1 rounded-full overflow-hidden", tone.blob)}>
               <div
-                className={classNames("h-full origin-left", tone.bar)}
-                style={{ transform: `scaleX(${i < index ? 1 : i === index ? progress : 0})` }}
+                className={classNames("h-full origin-left transition-transform duration-300", tone.bar)}
+                style={{ transform: `scaleX(${i <= index ? 1 : 0})` }}
               />
             </div>
           ))}
         </div>
 
         <div className="absolute top-6 inset-x-0 z-10 flex justify-end gap-1 px-2">
-          <button
-            type="button"
-            onClick={() => setPaused((current) => !current)}
-            className="w-10 h-10 rounded-full text-lg opacity-80 hover:opacity-100"
-            aria-label={paused ? "Play" : "Pause"}
-          >
-            {paused ? "▶" : "❚❚"}
-          </button>
           <button
             type="button"
             onClick={onClose}
