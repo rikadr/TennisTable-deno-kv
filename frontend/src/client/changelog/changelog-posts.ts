@@ -60,7 +60,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
         "The change of your rating, your biggest upset win and your most painful loss.",
         "Your games per month and per hour, and the points and sets of the year.",
         "Your achievements of the year and the rarest of them.",
-        "Tournaments, your best season rank, the change of your Hall of Fame score, and your table personality.",
+        "Tournaments, your best season rank, the change of your Hall of Fame score and rank, and your table personality.",
       ),
       text(
         "The biggest upset and the most painful loss use the prediction model of the app. The win chance is the prediction just before the game, the same value as on the game details page. A game counts only when both players have 5 or more games before it and the prediction has a confidence of 10% or more.",

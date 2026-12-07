@@ -688,7 +688,6 @@ const rankText = (value: number | undefined) => (value === undefined ? "Not rank
 
 const RankSlide: React.FC<{ context: TennisTable; wrapped: PlayerWrapped }> = ({ context, wrapped }) => {
   const { rank } = wrapped;
-  const yearIsOver = Date.now() >= new Date(wrapped.year + 1, 0, 1).getTime();
   return (
     <>
       <Kicker>Your rank</Kicker>
@@ -728,7 +727,7 @@ const RankSlide: React.FC<{ context: TennisTable; wrapped: PlayerWrapped }> = ({
         <div className="flex justify-between text-sm font-bold mt-1">
           <span>1 Jan: {rankText(rank.start)}</span>
           <span>
-            {yearIsOver ? "31 Dec" : "Now"}: {rankText(rank.end)}
+            {yearEndLabel(wrapped.year)}: {rankText(rank.end)}
           </span>
         </div>
       </Rise>
@@ -822,6 +821,9 @@ const TwinSlide: React.FC<{ context: TennisTable; wrapped: PlayerWrapped }> = ({
   );
 };
 
+const isYearOver = (year: number) => Date.now() >= new Date(year + 1, 0, 1).getTime();
+const yearEndLabel = (year: number) => (isYearOver(year) ? "31 Dec" : "Now");
+
 const HallOfFameSlide: React.FC<{ wrapped: PlayerWrapped }> = ({ wrapped }) => {
   const hallOfFame = wrapped.hallOfFame!;
   const change = hallOfFame.end - hallOfFame.start;
@@ -845,6 +847,22 @@ const HallOfFameSlide: React.FC<{ wrapped: PlayerWrapped }> = ({ wrapped }) => {
         <p className="text-lg mt-2">
           From {fmtNum(Math.round(hallOfFame.start))} to {fmtNum(Math.round(hallOfFame.end))}.
         </p>
+      </Rise>
+      <Rise delay={800} className="mt-6 flex items-center gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest opacity-80">1 Jan</p>
+          <p className="text-4xl font-black tabular-nums">
+            {hallOfFame.startRank !== undefined ? `#${hallOfFame.startRank}` : "–"}
+          </p>
+        </div>
+        <p className="text-3xl font-black opacity-80">→</p>
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest opacity-80">{yearEndLabel(wrapped.year)}</p>
+          <p className="text-4xl font-black tabular-nums">#{hallOfFame.endRank}</p>
+        </div>
+      </Rise>
+      <Rise delay={900}>
+        <p className="text-sm mt-2 opacity-80">Your Hall of Fame rank among {hallOfFame.rankedPlayers} players.</p>
       </Rise>
       {gains.length > 0 && (
         <Rise delay={1_200} className="mt-8 space-y-3">

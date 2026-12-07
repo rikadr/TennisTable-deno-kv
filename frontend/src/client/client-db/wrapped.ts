@@ -51,6 +51,12 @@ export type WrappedHallOfFame = {
   start: number;
   /** The Hall of Fame score at the end of the year, or now for the current year. */
   end: number;
+  /** The Hall of Fame rank among all players on 1 January. Undefined when the player did not exist then. */
+  startRank?: number;
+  /** The Hall of Fame rank among all players at the end of the year, or now for the current year. */
+  endRank: number;
+  /** The number of players in the Hall of Fame rank at the end of the year. */
+  rankedPlayers: number;
   factors: { key: HallOfFameFactorKey; start: number; end: number }[];
 };
 
@@ -309,17 +315,24 @@ export class Wrapped {
     const { start, end } = yearRange(year);
     const endTime = Math.min(now, end - 1);
     if (endTime < start) return undefined;
-    const scoreAt = (time: number) =>
-      new TennisTable({
+    const hallOfFameAt = (time: number) => {
+      const { hallOfFame } = new TennisTable({
         events: eventsUpTo(this.parent.events, time),
         referenceTime: time,
-      }).hallOfFame.getScoreForAnyPlayer(playerId)?.score;
-    const before = scoreAt(start - 1);
-    const after = scoreAt(endTime);
-    if (!after) return undefined;
+      });
+      const score = hallOfFame.getScoreForAnyPlayer(playerId)?.score;
+      const rank = score ? hallOfFame.getTotalRank(playerId) : 0;
+      return { score, rank: rank > 0 ? rank : undefined, players: hallOfFame.getRankedPlayerCount() };
+    };
+    const { score: before, rank: startRank } = hallOfFameAt(start - 1);
+    const { score: after, rank: endRank, players: rankedPlayers } = hallOfFameAt(endTime);
+    if (!after || endRank === undefined) return undefined;
     return {
       start: before?.total ?? 0,
       end: after.total,
+      startRank,
+      endRank,
+      rankedPlayers,
       factors: HALL_OF_FAME_FACTOR_KEYS.map((key) => ({
         key,
         start: before?.[key].score ?? 0,

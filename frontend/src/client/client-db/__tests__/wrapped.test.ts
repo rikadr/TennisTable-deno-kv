@@ -302,6 +302,8 @@ describe("Wrapped", () => {
     expect(hallOfFame?.start).toBe(0);
     expect(hallOfFame?.end).toBeGreaterThan(0);
     expect(hallOfFame?.factors.find((factor) => factor.key === "experience")?.end).toBeGreaterThan(0);
+    expect(hallOfFame?.endRank).toBeGreaterThanOrEqual(1);
+    expect(hallOfFame?.endRank).toBeLessThanOrEqual(hallOfFame?.rankedPlayers ?? 0);
   });
 
   it("counts sets, points and comebacks from the player's side", () => {
