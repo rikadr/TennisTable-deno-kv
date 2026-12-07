@@ -8,6 +8,7 @@ import { useMediaQuery } from "../../hooks/use-media-query";
 import { useLiveGameQuery } from "../live-game/use-live-game";
 import { LiveGameCard } from "./live-game-card";
 import { LiveDrawBanners } from "./live-draw-banner";
+import { WrappedBanner } from "./wrapped-banner";
 import { RecentHallOfFame } from "./recent-hall-of-fame";
 import { TournamentHighlightsAndPendingGames } from "./tournament-pending-games";
 import { LeaderboardCard } from "./leaderboard-card";
@@ -75,6 +76,7 @@ export const DashboardPage: React.FC = () => {
           <React.Fragment key={widget}>
             <LiveGameCard liveGameQuery={liveGameQuery} />
             <LiveDrawBanners />
+            <WrappedBanner />
             <RecentHallOfFame />
             <TournamentHighlightsAndPendingGames />
           </React.Fragment>

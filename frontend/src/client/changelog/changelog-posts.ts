@@ -50,7 +50,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
       "Each player has a Wrapped: a set of full-screen slides that show the year of the player. Open it with the Wrapped 2026 button on the player page.",
     body: [
       text(
-        "The player page shows a Wrapped 2026 button when the player played 1 or more games in 2026. Tap the right side for the next slide and the left side for the previous slide.",
+        "The player page shows a Wrapped 2026 button when the player played 1 or more games in 2026. In December and January, a banner on the dashboard tells that Wrapped is ready. Tap the right side for the next slide and the left side for the previous slide.",
       ),
       list(
         "Games played, days played, and your position in the league by games played.",
