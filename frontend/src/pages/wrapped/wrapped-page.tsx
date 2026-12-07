@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { wrappedYearAt } from "../../client/client-db/wrapped";
 import { PingPongLoader } from "../../common/ping-loader";
-import { useWrappedWinChancesWorker } from "../../hooks/use-wrapped-win-chances-worker";
+import { useWrappedWorker } from "../../hooks/use-wrapped-worker";
 import { useEventDbContext } from "../../wrappers/event-db-context";
 import { buildWrappedSlides } from "./wrapped-slides";
 import { WrappedStory } from "./wrapped-story";
@@ -20,18 +20,18 @@ export const WrappedPage: React.FC = () => {
   const onClose = useCallback(() => navigate(`/player/${playerId}`), [navigate, playerId]);
   const onRestart = useCallback(() => setRun((current) => current + 1), []);
 
-  const winChances = useWrappedWinChancesWorker(playerId, year);
-  const isReady = !!winChances && context.achievements.isReady;
+  const workerData = useWrappedWorker(playerId, year);
+  const isReady = !!workerData && context.achievements.isReady;
 
   const slides = useMemo(
     () =>
       isReady
-        ? buildWrappedSlides(context, context.wrapped.getPlayerWrapped(playerId, year, winChances), {
+        ? buildWrappedSlides(context, context.wrapped.getPlayerWrapped(playerId, year, workerData), {
             onClose,
             onRestart,
           })
         : undefined,
-    [isReady, context, playerId, year, winChances, onClose, onRestart],
+    [isReady, context, playerId, year, workerData, onClose, onRestart],
   );
 
   if (!slides) return <WrappedLoading year={year} onClose={onClose} />;

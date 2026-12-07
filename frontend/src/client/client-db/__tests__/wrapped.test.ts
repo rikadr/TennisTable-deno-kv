@@ -110,7 +110,10 @@ describe("Wrapped", () => {
       [day(2).getTime(), 0.2],
       [day(3).getTime(), 0.6],
     ]);
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, winChances);
+    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, {
+      winChances,
+      hallOfFame: undefined,
+    });
 
     expect(wrapped.biggestUpset?.opponent).toBe("c");
     expect(wrapped.biggestUpset?.winChance).toBe(0.2);
@@ -121,7 +124,10 @@ describe("Wrapped", () => {
   it("shows no upset when every win had a win chance of 50% or more", () => {
     const events = [...players, gameEvent("a", "b", new Date(2026, 2, 1, 12))];
     const winChances = new Map([[new Date(2026, 2, 1, 12).getTime(), 0.7]]);
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, winChances);
+    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, {
+      winChances,
+      hallOfFame: undefined,
+    });
 
     expect(wrapped.biggestUpset).toBeUndefined();
     expect(wrapped.upsetWins).toBe(0);
@@ -194,6 +200,108 @@ describe("Wrapped", () => {
       expect(fraction === undefined || fraction.confidence < 0.1).toBe(true);
       expect(tt.wrapped.computeWinChances("a", 2026).size).toBe(0);
     });
+  });
+
+  it("finds the loss with the highest predicted win chance as the most painful loss", () => {
+    const day = (d: number) => new Date(2026, 2, d, 12);
+    const events = [...players, gameEvent("b", "a", day(1)), gameEvent("c", "a", day(2)), gameEvent("b", "a", day(3))];
+    const winChances = new Map([
+      [day(1).getTime(), 0.6],
+      [day(2).getTime(), 0.8],
+      [day(3).getTime(), 0.4],
+    ]);
+    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, {
+      winChances,
+      hallOfFame: undefined,
+    });
+
+    expect(wrapped.painfulLoss?.opponent).toBe("c");
+    expect(wrapped.painfulLoss?.winChance).toBe(0.8);
+    expect(wrapped.painfulLoss?.points).toBeLessThan(0);
+    expect(wrapped.biggestUpset).toBeUndefined();
+  });
+
+  it("finds the opponents the player played for the first time in the year", () => {
+    const events = [
+      ...players,
+      gameEvent("a", "b", new Date(2025, 5, 1, 12)),
+      gameEvent("a", "b", new Date(2026, 5, 1, 12)),
+      gameEvent("c", "a", new Date(2026, 6, 1, 12)),
+    ];
+    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026);
+
+    expect(wrapped.newOpponents).toEqual([{ playerId: "c", firstPlayedAt: new Date(2026, 6, 1, 12).getTime() }]);
+  });
+
+  describe("rank", () => {
+    // The guest client ranks a player after 5 games
+    it("finds when the player became ranked, and the rank at the end of each day", () => {
+      const day = (d: number) => new Date(2026, 2, d, 12);
+      const events = [...players];
+      for (let d = 1; d <= 5; d++) events.push(gameEvent("b", "c", new Date(2025, 2, d, 12)));
+      for (let d = 1; d <= 6; d++) events.push(gameEvent("a", "b", day(d)));
+      const rank = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026).rank;
+
+      expect(rank.start).toBeUndefined();
+      expect(rank.becameRankedAt).toBe(day(5).getTime());
+      expect(rank.history.map((point) => point.rank)).toEqual([undefined, undefined, undefined, undefined, 1, 1]);
+      expect(rank.end).toBe(1);
+      expect(rank.best).toEqual({ rank: 1, at: new Date(2026, 2, 5).getTime() });
+      expect(rank.rankedPlayers).toBe(3);
+    });
+
+    it("takes the rank on 1 January from the games before the year", () => {
+      const events = [...players];
+      for (let d = 1; d <= 5; d++) events.push(gameEvent("b", "a", new Date(2025, 2, d, 12)));
+      events.push(gameEvent("a", "b", new Date(2026, 2, 1, 12)));
+      const rank = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026).rank;
+
+      expect(rank.start).toBe(2);
+      expect(rank.becameRankedAt).toBeUndefined();
+      expect(rank.history).toEqual([{ time: new Date(2026, 2, 1).getTime(), rank: 2 }]);
+    });
+  });
+
+  it("finds the twin with the most similar year", () => {
+    const events = [...players, playerEvent("d", "Dave")];
+    // Alice and Carol both win half their games at 12:00. Dave loses every game in the evening
+    for (let d = 1; d <= 12; d++) {
+      events.push(gameEvent(d % 2 ? "a" : "c", d % 2 ? "c" : "a", new Date(2026, 2, d, 12)));
+      events.push(gameEvent("b", "d", new Date(2026, 3, d, 19)));
+    }
+    const twin = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026).twin;
+
+    expect(twin?.twin.playerId).toBe("c");
+    expect(twin?.you.games).toBe(12);
+    expect(twin?.you.winRate).toBe(0.5);
+    expect(twin?.you.averageHour).toBe(12);
+  });
+
+  it("finds the rarest achievement of the year", () => {
+    const events = [...players];
+    for (let d = 1; d <= 28; d++) {
+      events.push(gameEvent("a", "b", new Date(2026, 2, d, 9)));
+      events.push(gameEvent(d % 3 ? "b" : "a", d % 3 ? "c" : "c", new Date(2026, 2, d, 15)));
+    }
+    const tt = new TennisTable({ events });
+    const wrapped = tt.wrapped.getPlayerWrapped("a", 2026);
+    const holders = (type: string) =>
+      [...tt.achievements.achievementMap.values()].filter((list) => list.some((x) => x.type === type)).length;
+
+    expect(wrapped.achievements!.total).toBeGreaterThan(0);
+    const rarest = wrapped.achievements!.rarest!;
+    expect(rarest.holders).toBe(holders(rarest.type));
+    for (const { type } of wrapped.achievements!.types) expect(holders(type)).toBeGreaterThanOrEqual(rarest.holders);
+  });
+
+  it("calculates the Hall of Fame score on 1 January and at the end of the year", () => {
+    const events = [...players];
+    for (let d = 1; d <= 6; d++) events.push(gameEvent("a", "b", new Date(2026, 2, d, 12)));
+    const hallOfFame = new TennisTable({ events }).wrapped.computeHallOfFame("a", 2026, new Date(2027, 0, 5).getTime());
+
+    expect(hallOfFame?.start).toBe(0);
+    expect(hallOfFame?.end).toBeGreaterThan(0);
+    expect(hallOfFame?.factors.find((factor) => factor.key === "experience")?.end).toBeGreaterThan(0);
   });
 
   it("counts sets, points and comebacks from the player's side", () => {

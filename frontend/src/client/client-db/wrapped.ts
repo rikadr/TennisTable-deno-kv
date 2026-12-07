@@ -1,5 +1,7 @@
 import { Achievement, AchievementType } from "./achievements";
 import { Elo } from "./elo";
+import { eventsUpTo } from "./event-store/events-up-to";
+import { HallOfFameFactorKey } from "./hall-of-fame";
 import { PairStats } from "./pair-stats";
 import { PlayerStrengths } from "./player-strengths";
 import { Predictions } from "./predictions";
@@ -9,12 +11,53 @@ export type WrappedOpponent = { playerId: string; games: number; wins: number; l
 
 export type WrappedPersonality = { id: string; icon: string; title: string; description: string };
 
-export type WrappedUpset = {
+/** A game with the predicted win chance of the player. */
+export type WrappedOddsGame = {
   opponent: string;
   /** The predicted win chance the player had just before the game, 0 to 1. */
   winChance: number;
-  pointsGained: number;
+  /** The rating points the player won or lost in the game. */
+  points: number;
   playedAt: number;
+};
+
+export type WrappedRank = {
+  /** The rank on 1 January. Undefined when the player was not ranked. */
+  start: number | undefined;
+  /** The rank at the end of the year, or now for the current year. */
+  end: number | undefined;
+  /** The best rank at the end of a day of the year. */
+  best: { rank: number; at: number } | undefined;
+  /** The rank at the end of each day of the year with games. Undefined when the player was not ranked. */
+  history: { time: number; rank: number | undefined }[];
+  /** The time of the game that gave the player enough games to be ranked, when it was in the year. */
+  becameRankedAt: number | undefined;
+  /** The ranked players at the end of the year. */
+  rankedPlayers: number;
+};
+
+export type WrappedTwinStats = {
+  playerId: string;
+  games: number;
+  winRate: number;
+  /** The average hour of the day of the games, local time. */
+  averageHour: number;
+  /** The rating at the end of the year. */
+  rating: number;
+};
+
+export type WrappedHallOfFame = {
+  /** The Hall of Fame score on 1 January. */
+  start: number;
+  /** The Hall of Fame score at the end of the year, or now for the current year. */
+  end: number;
+  factors: { key: HallOfFameFactorKey; start: number; end: number }[];
+};
+
+/** The parts of a Wrapped that are expensive to calculate. Calculate them in a web worker. */
+export type WrappedWorkerData = {
+  winChances: WrappedWinChances;
+  hallOfFame: WrappedHallOfFame | undefined;
 };
 
 export type PlayerWrapped = {
@@ -49,9 +92,18 @@ export type PlayerWrapped = {
     /** The rating after each game of the year, the first value is the rating at the start of the year. */
     history: number[];
   };
-  biggestUpset: WrappedUpset | undefined;
+  /** The win with the lowest predicted win chance, when it was below 50%. */
+  biggestUpset: WrappedOddsGame | undefined;
+  /** The loss with the highest predicted win chance, when it was above 50%. */
+  painfulLoss: WrappedOddsGame | undefined;
   /** Wins with a win chance below UPSET_WIN_CHANCE. */
   upsetWins: number;
+  rank: WrappedRank;
+  /** Opponents the player played for the first time in the year, in the order of the first game. */
+  newOpponents: { playerId: string; firstPlayedAt: number }[];
+  /** The player with the most similar stats in the year. */
+  twin: { you: WrappedTwinStats; twin: WrappedTwinStats } | undefined;
+  hallOfFame: WrappedHallOfFame | undefined;
   longestWinStreak: number;
   busiestDay: { date: number; games: number } | undefined;
   /** Index 0 = January. */
@@ -69,7 +121,14 @@ export type PlayerWrapped = {
     /** Wins after a loss of the first set. */
     comebacks: number;
   };
-  achievements: { total: number; types: { type: AchievementType; count: number }[] } | undefined;
+  achievements:
+    | {
+        total: number;
+        types: { type: AchievementType; count: number }[];
+        /** The type earned in the year that the fewest players have. `holders` counts all players with it. */
+        rarest: { type: AchievementType; holders: number } | undefined;
+      }
+    | undefined;
   tournaments: { played: number; won: { id: string; name: string }[] };
   /** The best season rank of a season that started in the year. */
   bestSeason: { rank: number; players: number; start: number } | undefined;
@@ -83,6 +142,21 @@ export const UPSET_WIN_CHANCE = 0.35;
 export const PREDICTION_MIN_GAMES = 5;
 /** Lowest confidence of a prediction for it to count, 0 to 1. */
 export const PREDICTION_MIN_CONFIDENCE = 0.1;
+
+/** Fewest games in the year, for the player and for the twin. */
+export const TWIN_MIN_GAMES = 10;
+
+const HALL_OF_FAME_FACTOR_KEYS: HallOfFameFactorKey[] = [
+  "peakElo",
+  "podiumTime",
+  "experience",
+  "dataVolume",
+  "longevity",
+  "seasonPerformance",
+  "tournamentProgression",
+  "socialDiversity",
+  "achievementsEarned",
+];
 
 /** Fewest games against an opponent to be a nemesis or a favorite victim. */
 const RIVAL_MIN_GAMES = 3;
@@ -191,9 +265,9 @@ export class Wrapped {
   }
 
   /**
-   * The predicted win chance of the player just before each win of the year, from the prediction model (see
-   * {@link Predictions.getPredictedFraction}). A win without a prediction, for example against a new player, is
-   * left out. This is expensive: the model fits the strengths of all players again for each win. Run it in a web
+   * The predicted win chance of the player just before each game of the year, from the prediction model (see
+   * {@link Predictions.getPredictedFraction}). A game without a prediction, for example against a new player, is
+   * left out. This is expensive: the model fits the strengths of all players again for each game. Run it in a web
    * worker.
    *
    * A prediction counts only when both players have {@link PREDICTION_MIN_GAMES} games before the game, and the
@@ -202,21 +276,24 @@ export class Wrapped {
   computeWinChances(playerId: string, year: number): WrappedWinChances {
     const { start, end } = yearRange(year);
     const allGames = this.parent.games;
-    const wins = allGames.filter((game) => game.winner === playerId && game.playedAt >= start && game.playedAt < end);
+    const games = allGames.filter(
+      (game) => (game.winner === playerId || game.loser === playerId) && game.playedAt >= start && game.playedAt < end,
+    );
     const winChances = new Map<number, number>();
-    if (wins.length === 0) return winChances;
+    if (games.length === 0) return winChances;
 
-    const pairStats = new PairStats(wins[wins.length - 1].playedAt, allGames);
+    const pairStats = new PairStats(games[games.length - 1].playedAt, allGames);
     const strengths = new PlayerStrengths(pairStats);
     // Newest first, because the stats can only rewind. Each fit starts from the fit before
-    for (let i = wins.length - 1; i >= 0; i--) {
-      const game = wins[i];
+    for (let i = games.length - 1; i >= 0; i--) {
+      const game = games[i];
+      const opponent = game.winner === playerId ? game.loser : game.winner;
       const before = game.playedAt - 1;
       pairStats.rewindTo(before);
       const predictions = new Predictions(this.parent, before, strengths);
       if (predictions.getPlayerTotalGames(playerId) < PREDICTION_MIN_GAMES) continue;
-      if (predictions.getPlayerTotalGames(game.loser) < PREDICTION_MIN_GAMES) continue;
-      const fraction = predictions.getPredictedFraction(playerId, game.loser);
+      if (predictions.getPlayerTotalGames(opponent) < PREDICTION_MIN_GAMES) continue;
+      const fraction = predictions.getPredictedFraction(playerId, opponent);
       if (fraction && fraction.confidence >= PREDICTION_MIN_CONFIDENCE) {
         winChances.set(game.playedAt, fraction.fraction);
       }
@@ -224,12 +301,55 @@ export class Wrapped {
     return winChances;
   }
 
-  /** The Wrapped of the player. Without `winChances`, the win chances are calculated here, which is expensive. */
-  getPlayerWrapped(playerId: string, year: number, winChances?: WrappedWinChances): PlayerWrapped {
-    return this.#calculate(playerId, year, winChances ?? this.computeWinChances(playerId, year));
+  /**
+   * The Hall of Fame score of the player on 1 January and at the end of the year, or now for the current year.
+   * This is expensive: it projects the app state 2 times. Run it in a web worker.
+   */
+  computeHallOfFame(playerId: string, year: number, now: number): WrappedHallOfFame | undefined {
+    const { start, end } = yearRange(year);
+    const endTime = Math.min(now, end - 1);
+    if (endTime < start) return undefined;
+    const scoreAt = (time: number) =>
+      new TennisTable({
+        events: eventsUpTo(this.parent.events, time),
+        referenceTime: time,
+      }).hallOfFame.getScoreForAnyPlayer(playerId)?.score;
+    const before = scoreAt(start - 1);
+    const after = scoreAt(endTime);
+    if (!after) return undefined;
+    return {
+      start: before?.total ?? 0,
+      end: after.total,
+      factors: HALL_OF_FAME_FACTOR_KEYS.map((key) => ({
+        key,
+        start: before?.[key].score ?? 0,
+        end: after[key].score,
+      })),
+    };
   }
 
-  #calculate(playerId: string, year: number, winChances: WrappedWinChances): PlayerWrapped {
+  /** The expensive parts of the Wrapped of the player. Run it in a web worker. */
+  computeWorkerData(playerId: string, year: number, now: number): WrappedWorkerData {
+    return {
+      winChances: this.computeWinChances(playerId, year),
+      hallOfFame: this.computeHallOfFame(playerId, year, now),
+    };
+  }
+
+  /**
+   * The Wrapped of the player. Give the result of {@link computeWorkerData}. Without it, the win chances are
+   * calculated here, which is expensive, and the Wrapped has no Hall of Fame score.
+   */
+  getPlayerWrapped(playerId: string, year: number, workerData?: WrappedWorkerData): PlayerWrapped {
+    return this.#calculate(
+      playerId,
+      year,
+      workerData ?? { winChances: this.computeWinChances(playerId, year), hallOfFame: undefined },
+    );
+  }
+
+  #calculate(playerId: string, year: number, workerData: WrappedWorkerData): PlayerWrapped {
+    const { winChances, hallOfFame } = workerData;
     const { start, end } = yearRange(year);
     const inYear = (time: number) => time >= start && time < end;
 
@@ -287,24 +407,31 @@ export class Wrapped {
       }
     }
 
-    // Upsets
-    let biggestUpset: WrappedUpset | undefined;
+    // Upsets and painful losses
+    let biggestUpset: WrappedOddsGame | undefined;
+    let painfulLoss: WrappedOddsGame | undefined;
     let upsetWins = 0;
     for (const game of games) {
-      if (game.result !== "win") continue;
       const winChance = winChances.get(game.time);
       if (winChance === undefined) continue;
-      if (winChance < UPSET_WIN_CHANCE) upsetWins++;
-      if (!biggestUpset || winChance < biggestUpset.winChance) {
-        biggestUpset = {
-          opponent: game.oponent!,
-          winChance,
-          pointsGained: game.pointsDiff,
-          playedAt: game.time,
-        };
+      const oddsGame = { opponent: game.oponent!, winChance, points: game.pointsDiff, playedAt: game.time };
+      if (game.result === "win") {
+        if (winChance < UPSET_WIN_CHANCE) upsetWins++;
+        if (winChance < 0.5 && (!biggestUpset || winChance < biggestUpset.winChance)) biggestUpset = oddsGame;
+      } else if (winChance > 0.5 && (!painfulLoss || winChance > painfulLoss.winChance)) {
+        painfulLoss = oddsGame;
       }
     }
-    if (biggestUpset && biggestUpset.winChance >= 0.5) biggestUpset = undefined;
+
+    // New opponents: the first game against them ever is in the year
+    const firstGameAgainst = new Map<string, number>();
+    for (const game of allGames) {
+      if (!firstGameAgainst.has(game.oponent!)) firstGameAgainst.set(game.oponent!, game.time);
+    }
+    const newOpponents = [...firstGameAgainst.entries()]
+      .filter(([, firstPlayedAt]) => inYear(firstPlayedAt))
+      .map(([opponentId, firstPlayedAt]) => ({ playerId: opponentId, firstPlayedAt }))
+      .sort((a, b) => a.firstPlayedAt - b.firstPlayedAt);
 
     // Streak
     let longestWinStreak = 0;
@@ -352,14 +479,31 @@ export class Wrapped {
     // Achievements
     let achievements: PlayerWrapped["achievements"];
     if (this.parent.achievements.isReady) {
+      // Does nothing when the achievements come from a snapshot
+      this.parent.achievements.calculateAchievements();
       const earned: Achievement[] = this.parent.achievements
         .getAchievements(playerId)
         .filter((achievement) => inYear(achievement.earnedAt));
       const counts = new Map<AchievementType, number>();
       for (const achievement of earned) counts.set(achievement.type, (counts.get(achievement.type) ?? 0) + 1);
+      const holders = new Map<AchievementType, Set<string>>();
+      for (const [holder, list] of this.parent.achievements.achievementMap) {
+        for (const achievement of list) {
+          if (!counts.has(achievement.type)) continue;
+          const set = holders.get(achievement.type) ?? new Set<string>();
+          set.add(holder);
+          holders.set(achievement.type, set);
+        }
+      }
+      let rarest: { type: AchievementType; holders: number } | undefined;
+      for (const type of counts.keys()) {
+        const count = holders.get(type)?.size ?? 1;
+        if (!rarest || count < rarest.holders) rarest = { type, holders: count };
+      }
       achievements = {
         total: earned.length,
         types: [...counts.entries()].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count),
+        rarest,
       };
     }
 
@@ -401,7 +545,12 @@ export class Wrapped {
       favoriteVictim,
       rating: { start: startRating, end: endRating, change: endRating - startRating, peak, peakAt, history },
       biggestUpset,
+      painfulLoss,
       upsetWins,
+      rank: this.#calculateRank(playerId, start, end),
+      newOpponents,
+      twin: this.#findTwin(playerId, start, end),
+      hallOfFame,
       longestWinStreak,
       busiestDay,
       gamesPerMonth,
@@ -413,6 +562,117 @@ export class Wrapped {
       bestSeason,
     };
     return { ...wrapped, personality: choosePersonality(wrapped) };
+  }
+
+  /** The overall rank of the player at the end of each day of the year with games. Ranks like the leaderboard. */
+  #calculateRank(playerId: string, start: number, end: number): WrappedRank {
+    const limit = this.parent.client.gameLimitForRanked;
+    const playersProjector = this.parent.eventStore.playersProjector;
+    const known = new Set(this.parent.allPlayers.map((player) => player.id));
+    const elo = new Map<string, number>();
+    const gameCount = new Map<string, number>();
+
+    const isRanked = (id: string) =>
+      (gameCount.get(id) ?? 0) >= limit && playersProjector.getPlayer(id)?.active === true;
+    const rankNow = (): number | undefined => {
+      if ((gameCount.get(playerId) ?? 0) < limit) return undefined;
+      const own = elo.get(playerId) ?? Elo.INITIAL_ELO;
+      let higher = 0;
+      for (const [id, value] of elo) {
+        if (id !== playerId && value > own && isRanked(id)) higher++;
+      }
+      return higher + 1;
+    };
+
+    let startRank: number | undefined;
+    let startTaken = false;
+    let becameRankedAt: number | undefined;
+    const history: WrappedRank["history"] = [];
+    let currentDay: number | undefined;
+
+    for (const game of this.parent.games) {
+      if (!known.has(game.winner) || !known.has(game.loser)) continue;
+      if (game.playedAt >= end) break;
+      if (game.playedAt >= start && !startTaken) {
+        startRank = rankNow();
+        startTaken = true;
+      }
+      const day = game.playedAt >= start ? dayKey(game.playedAt) : undefined;
+      if (currentDay !== undefined && day !== currentDay) history.push({ time: currentDay, rank: rankNow() });
+      currentDay = day;
+
+      const winnerElo = elo.get(game.winner) ?? Elo.INITIAL_ELO;
+      const loserElo = elo.get(game.loser) ?? Elo.INITIAL_ELO;
+      const { winnersNewElo, losersNewElo } = Elo.calculateELO(winnerElo, loserElo);
+      elo.set(game.winner, winnersNewElo);
+      elo.set(game.loser, losersNewElo);
+      for (const id of [game.winner, game.loser]) {
+        const count = (gameCount.get(id) ?? 0) + 1;
+        gameCount.set(id, count);
+        if (id === playerId && count === limit && game.playedAt >= start) becameRankedAt = game.playedAt;
+      }
+    }
+    if (currentDay !== undefined) history.push({ time: currentDay, rank: rankNow() });
+    if (!startTaken) startRank = rankNow();
+
+    let best: WrappedRank["best"];
+    for (const point of history) {
+      if (point.rank !== undefined && (!best || point.rank < best.rank)) best = { rank: point.rank, at: point.time };
+    }
+    const rankedPlayers = [...elo.keys()].filter(isRanked).length;
+    const endRank = history.length > 0 ? history[history.length - 1].rank : startRank;
+    return { start: startRank, end: endRank, best, history, becameRankedAt, rankedPlayers };
+  }
+
+  /** The player with the most similar year: win rate, games, time of day and rating. */
+  #findTwin(playerId: string, start: number, end: number): PlayerWrapped["twin"] {
+    const stats = new Map<string, { games: number; wins: number; hourSum: number }>();
+    for (const game of this.parent.games) {
+      if (game.playedAt < start || game.playedAt >= end) continue;
+      const hour = new Date(game.playedAt).getHours() + new Date(game.playedAt).getMinutes() / 60;
+      for (const id of [game.winner, game.loser]) {
+        const entry = stats.get(id) ?? { games: 0, wins: 0, hourSum: 0 };
+        entry.games++;
+        entry.hourSum += hour;
+        if (id === game.winner) entry.wins++;
+        stats.set(id, entry);
+      }
+    }
+    const toTwinStats = (id: string): WrappedTwinStats => {
+      const entry = stats.get(id)!;
+      const gamesInYear = this.parent.leaderboard.getPlayerSummary(id).games.filter((game) => game.time < end);
+      return {
+        playerId: id,
+        games: entry.games,
+        winRate: entry.wins / entry.games,
+        averageHour: entry.hourSum / entry.games,
+        rating: gamesInYear[gamesInYear.length - 1]?.eloAfterGame ?? Elo.INITIAL_ELO,
+      };
+    };
+    const candidates = [...stats.entries()].filter(([, entry]) => entry.games >= TWIN_MIN_GAMES).map(([id]) => id);
+    if (!candidates.includes(playerId) || candidates.length < 2) return undefined;
+
+    const all = candidates.map(toTwinStats);
+    const features = (s: WrappedTwinStats) => [s.winRate, Math.log(s.games), s.averageHour, s.rating];
+    const vectors = all.map(features);
+    const spreads = vectors[0].map((_, i) => {
+      const values = vectors.map((vector) => vector[i]);
+      const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+      return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length) || 1;
+    });
+    const you = all.find((s) => s.playerId === playerId)!;
+    const yourVector = features(you);
+    let twin: WrappedTwinStats | undefined;
+    let twinDistance = Infinity;
+    for (const other of all) {
+      if (other.playerId === playerId) continue;
+      const distance = features(other).reduce((sum, value, i) => sum + ((value - yourVector[i]) / spreads[i]) ** 2, 0);
+      if (distance < twinDistance) {
+        twin = other;
+        twinDistance = distance;
+      }
+    }
+    return twin && { you, twin };
   }
 }
 

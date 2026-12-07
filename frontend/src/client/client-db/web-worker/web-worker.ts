@@ -14,6 +14,7 @@ import { TennisTable } from "../tennis-table";
 import { TournamentPredictionResult } from "../tournaments/prediction";
 import { TournamentStagePredictionResult } from "../tournaments/stage-prediction";
 import { WhrConfig, WhrResult } from "../whr";
+import { WrappedHallOfFame } from "../wrapped";
 
 export type WorkerMessage =
   | {
@@ -60,10 +61,15 @@ export type WorkerMessage =
   | { type: "game-hall-of-fame-change-result"; data: { playedAt: number; changes: HallOfFameChange[] } }
   | { type: "start-achievements"; data: { events: EventType[]; referenceTime?: number } }
   | { type: "achievements-result"; data: { snapshot: AchievementsSnapshot } }
-  | { type: "start-wrapped-win-chances"; data: { events: EventType[]; playerId: string; year: number } }
+  | { type: "start-wrapped"; data: { events: EventType[]; playerId: string; year: number; now: number } }
   | {
-      type: "wrapped-win-chances-result";
-      data: { playerId: string; year: number; winChances: [playedAt: number, winChance: number][] };
+      type: "wrapped-result";
+      data: {
+        playerId: string;
+        year: number;
+        winChances: [playedAt: number, winChance: number][];
+        hallOfFame: WrappedHallOfFame | undefined;
+      };
     };
 
 // eslint-disable-next-line no-restricted-globals
@@ -180,12 +186,12 @@ function handleWorkerMessage(message: WorkerMessage) {
       break;
     }
 
-    case "start-wrapped-win-chances": {
-      const { events, playerId, year } = message.data;
-      const winChances = new TennisTable({ events }).wrapped.computeWinChances(playerId, year);
+    case "start-wrapped": {
+      const { events, playerId, year, now } = message.data;
+      const { winChances, hallOfFame } = new TennisTable({ events }).wrapped.computeWorkerData(playerId, year, now);
       postWorkerMessage({
-        type: "wrapped-win-chances-result",
-        data: { playerId, year, winChances: [...winChances.entries()] },
+        type: "wrapped-result",
+        data: { playerId, year, winChances: [...winChances.entries()], hallOfFame },
       });
       break;
     }

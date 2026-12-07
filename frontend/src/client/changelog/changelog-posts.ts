@@ -54,14 +54,16 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
       ),
       list(
         "Games played, days played, and your position in the league by games played.",
-        "Wins, win rate and the longest win streak.",
-        "Your top 5 opponents, your nemesis and the opponent you beat most.",
-        "The change of your rating, your peak rating and your biggest upset win.",
-        "Your favorite month, day and hour, and the points, sets and achievements of the year.",
-        "Tournaments, your best season rank, and your table personality.",
+        "Wins, win rate, and your rank over the year. The slide shows the day you became ranked.",
+        "Your top 5 opponents, your new opponents, your nemesis and the opponent you beat most.",
+        "Your twin: the player with the year most like yours.",
+        "The change of your rating, your biggest upset win and your most painful loss.",
+        "Your games per month and per hour, and the points and sets of the year.",
+        "Your achievements of the year and the rarest of them.",
+        "Tournaments, your best season rank, the change of your Hall of Fame score, and your table personality.",
       ),
       text(
-        "The biggest upset uses the prediction model of the app. The win chance is the prediction just before the game, the same value as on the game details page. A win counts only when both players have 5 or more games before it and the prediction has a confidence of 10% or more.",
+        "The biggest upset and the most painful loss use the prediction model of the app. The win chance is the prediction just before the game, the same value as on the game details page. A game counts only when both players have 5 or more games before it and the prediction has a confidence of 10% or more.",
       ),
       text(
         "The last slide is a summary card with a Share button. In December, Wrapped shows the current year. From January to November, it shows the previous year.",
