@@ -34,7 +34,7 @@ function tagLabels(tags: GameTag[], context: TennisTable): TagLabel[] {
   }
 
   achievementEarners.forEach((earners, type) => {
-    const { icon, title } = getAchievementLabel(type, context.client.gameLimitForRanked);
+    const { icon, title } = getAchievementLabel(type);
     labels.push({ icon, label: title, title: `${title}: ${earners.join(", ")}` });
   });
   return labels;

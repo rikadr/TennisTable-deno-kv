@@ -18,12 +18,11 @@ export const PlayerExpectedScore: React.FC<Props> = ({ playerId, retired }) => {
   const context = useEventDbContext();
   const { start, result, running } = usePlayerExpectedScoreWorker(playerId);
 
-  const gameLimit = context.client.gameLimitForRanked;
-  const tooFewGames = context.leaderboard.getPlayerSummary(playerId).games.length < gameLimit;
+  const notRanked = !context.ranking.isRanked(playerId);
   const warnings = [
     retired && "This player is retired. The calculation uses old games, so the result can be out of date.",
-    tooFewGames &&
-      `This player has played fewer than ${gameLimit} games. The result is based on insufficient data and may be unreliable.`,
+    notRanked &&
+      "This player does not meet the ranking rules yet. The result is based on insufficient data and may be unreliable.",
   ].filter((warning): warning is string => !!warning);
   const shortWarning = retired ? "player is retired" : "player is not ranked";
 

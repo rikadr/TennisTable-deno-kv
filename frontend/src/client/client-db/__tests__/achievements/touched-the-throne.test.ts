@@ -1,3 +1,4 @@
+import { rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
@@ -9,8 +10,16 @@ describe("Touched the Throne Achievement", () => {
     data: { playedAt: time, winner, loser },
   });
 
-  // 5-player double round-robin (20 games). All 5 ranked by time 113
-  // (A's 8th game), with standings A=1, B=2, C=3, D=4, E=5.
+  const ranked = (playerId: string, rankedAt: number, startElo = 1000): EventType => ({
+    time: rankedAt,
+    stream: playerId,
+    type: EventTypeEnum.PLAYER_RANKED,
+    data: { rankedAt, startElo, source: "admin" },
+  });
+
+  // 5-player double round-robin (20 games, times 100..119). A, B, C and D are
+  // ranked before the games. E is ranked at 113 with a low start Elo, so 5
+  // players are ranked from 113. The standings are A=1, B=2, C=3, D=4, E=5.
   const fivePlayerSetup = (): EventType[] => {
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
@@ -37,6 +46,7 @@ describe("Touched the Throne Achievement", () => {
         events.push(game(`g-${round}-${winner}-${loser}`, t++, winner, loser));
       }
     }
+    events.push(ranked("a", 50), ranked("b", 50), ranked("c", 50), ranked("d", 50), ranked("e", 113, 900));
     return events;
   };
 
@@ -46,11 +56,8 @@ describe("Touched the Throne Achievement", () => {
 
     const aThrone = tt.achievements.getAchievements("a").filter((x) => x.type === "touched-the-throne");
     expect(aThrone).toHaveLength(1);
-    // A's throne must fire during round 2 of the setup (game times
-    // 110-119) — only at that point are all 5 players ranked and A is
-    // pre-match ranked entering a match where they end at rank #1.
-    expect(aThrone[0].earnedAt).toBeGreaterThanOrEqual(110);
-    expect(aThrone[0].earnedAt).toBeLessThan(120);
+    // A is rank #1 when E is ranked at 113. Before that, only 4 players are ranked.
+    expect(aThrone[0].earnedAt).toBe(113);
 
     // No other player ever reaches rank #1.
     for (const id of ["b", "c", "d", "e"]) {
@@ -82,7 +89,7 @@ describe("Touched the Throne Achievement", () => {
       }
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     for (const id of ["a", "b", "c", "d"]) {
@@ -90,8 +97,8 @@ describe("Touched the Throne Achievement", () => {
     }
   });
 
-  it("does NOT award before any player has enough games to be ranked", () => {
-    // Only 4 games between A and B — neither hits the 5-game threshold.
+  it("does NOT award when no player is ranked", () => {
+    // 4 games between A and B, and no PLAYER_RANKED events.
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
       { time: 2, stream: "b", type: EventTypeEnum.PLAYER_CREATED, data: { name: "B" } },
@@ -127,8 +134,9 @@ describe("Touched the Throne Achievement", () => {
   });
 
   it("promotes rank 2 to rank 1 when rank 1 is deactivated", () => {
-    // 6 players in a double round-robin (30 games). A wins everything
-    // and earns the throne during the setup. When A is later deactivated
+    // 6 players in a double round-robin (30 games). A, B, C and D are ranked
+    // before the games. E and F are ranked at 114 with low start Elos. A wins
+    // everything and earns the throne during the setup. When A is later deactivated
     // the new rank #1 (B) earns the achievement at the deactivation time.
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
@@ -167,6 +175,14 @@ describe("Touched the Throne Achievement", () => {
       type: EventTypeEnum.PLAYER_DEACTIVATED,
       data: null,
     });
+    events.push(
+      ranked("a", 50),
+      ranked("b", 50),
+      ranked("c", 50),
+      ranked("d", 50),
+      ranked("e", 114, 900),
+      ranked("f", 114, 850),
+    );
 
     const tt = new TennisTable({ events });
     tt.achievements.calculateAchievements();

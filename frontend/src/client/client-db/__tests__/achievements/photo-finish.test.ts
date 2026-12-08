@@ -1,3 +1,4 @@
+import { rankAtGameCount, rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
@@ -39,10 +40,9 @@ describe("Photo Finish Achievement", () => {
   ];
 
   it("awards the achievement to both players when post-match Elos are within 1", () => {
-    // Lower the ranked threshold via the constructor override so Alice
-    // (one game — the photo finish match itself) qualifies for the test
-    // without having to manipulate the field after construction.
-    const tt = new TennisTable({ events: photoFinishEvents(), gameLimitForRankedOverride: 1 });
+    // All players are ranked from the start, so Alice is ranked for her
+    // only game (the photo finish match).
+    const tt = new TennisTable({ events: rankFromStart(photoFinishEvents()) });
     tt.achievements.calculateAchievements();
 
     const alicePhotos = tt.achievements.getAchievements("alice").filter((a) => a.type === "photo-finish");
@@ -61,7 +61,7 @@ describe("Photo Finish Achievement", () => {
     // Single game between equal players — post-match diff is 32, far above 1.
     const events: EventType[] = [...baseEvents, game("g1", 100, "alice", "bob")];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("alice").filter((a) => a.type === "photo-finish")).toHaveLength(0);
@@ -69,10 +69,11 @@ describe("Photo Finish Achievement", () => {
   });
 
   it("awards neither player if either is not ranked — it's a shared moment", () => {
-    // Default ranked threshold = 5 games. After the sequence, Alice has
-    // played only 1 game and is unranked, while Bob has played 6 games. The
-    // Photo Finish is all-or-nothing, so neither receives the badge.
-    const tt = new TennisTable({ events: photoFinishEvents() });
+    // Each player is ranked at the 5th game. Alice has played only 1 game
+    // and is unranked, while Bob is ranked at his 5th game. The game moves
+    // no Elo, so both stay at 1000 (diff 0), but the Photo Finish is
+    // all-or-nothing, so neither receives the badge.
+    const tt = new TennisTable({ events: rankAtGameCount(photoFinishEvents(), 5) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("alice").filter((a) => a.type === "photo-finish")).toHaveLength(0);

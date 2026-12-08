@@ -97,12 +97,16 @@ export function computeRankings(input: {
     }
   };
 
-  const pairStats = games.length > 0 ? new PairStats(games[games.length - 1].playedAt, games, 0) : undefined;
-  const strengths = pairStats && new PlayerStrengths(pairStats);
+  // The model is made only when the rules rank a player, because it is the slow part
+  let model: { pairStats: PairStats; strengths: PlayerStrengths } | undefined;
   const strengthsAt = (time: number) => {
-    pairStats!.advanceTo(time);
-    strengths!.fit(time);
-    return strengths!;
+    if (!model) {
+      const pairStats = new PairStats(games[games.length - 1].playedAt, games, 0);
+      model = { pairStats, strengths: new PlayerStrengths(pairStats) };
+    }
+    model.pairStats.advanceTo(time);
+    model.strengths.fit(time);
+    return model.strengths;
   };
 
   const rank = (playerIds: string[], time: number) => {

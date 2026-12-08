@@ -9,5 +9,4 @@ export class LocalDevClient implements ClientConfig {
   snow = new GuestClient().snow;
   title = new GuestClient().title;
   favicon = new GuestClient().favicon;
-  gameLimitForRanked = 30;
 }

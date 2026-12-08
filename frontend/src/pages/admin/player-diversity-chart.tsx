@@ -43,8 +43,6 @@ export const PlayerDiversityChart: React.FC = () => {
       return { weeklyData: [], tournamentsInRange: [] };
     }
 
-    const gameLimitForRanked = context.client.gameLimitForRanked;
-
     // Build player activation timeline
     const playerEvents = context.events
       .filter(
@@ -126,21 +124,10 @@ export const PlayerDiversityChart: React.FC = () => {
 
       if (mode === "ranked") {
         // For ranked mode: determine which active players are ranked
-        // A player is ranked if they have played >= gameLimitForRanked games
-        // against other currently-active players
+        // A player is ranked if the player is ranked before the end of the week
         const rankedPlayers = new Set<string>();
         for (const playerId of activePlayers) {
-          const opponents = playerGameCounts.get(playerId);
-          if (!opponents) continue;
-          let gamesAgainstActive = 0;
-          for (const [opponentId, count] of opponents) {
-            if (activePlayers.has(opponentId)) {
-              gamesAgainstActive += count;
-            }
-          }
-          if (gamesAgainstActive >= gameLimitForRanked) {
-            rankedPlayers.add(playerId);
-          }
+          if (context.ranking.isRankedAt(playerId, weekEnd - 1)) rankedPlayers.add(playerId);
         }
 
         // Filter pairings to only include those where both players are ranked
@@ -208,7 +195,7 @@ export const PlayerDiversityChart: React.FC = () => {
     });
 
     return { weeklyData: allWeeksData, tournamentsInRange };
-  }, [context.games, context.events, context.eventStore.tournamentsProjector, context.client.gameLimitForRanked, mode]);
+  }, [context.games, context.events, context.eventStore.tournamentsProjector, context.ranking, mode]);
 
   const recentNewPairs = useMemo<NewPairGame[]>(() => {
     const seenPairings = new Set<string>();
@@ -390,7 +377,7 @@ export const PlayerDiversityChart: React.FC = () => {
       </ResponsiveContainer>
 
       <div className="mt-4 text-sm text-center opacity-75">
-        {mode === "ranked" && <>Mode: Ranked (min {context.client.gameLimitForRanked} games) | </>}
+        {mode === "ranked" && <>Mode: Ranked | </>}
         Total games: {context.games.length} | Weeks displayed: {weeklyData.length} | Current unique pairings:{" "}
         {weeklyData[weeklyData.length - 1]?.actualDiversity || 0} /{" "}
         {weeklyData[weeklyData.length - 1]?.possibleDiversity || 0} | Coverage:{" "}

@@ -15,7 +15,6 @@ import { Achievement } from "../../client/client-db/achievements";
 import { getAchievementLabel } from "../player/player-achievements";
 import { playerEarnedAchievementLink } from "../player/player-achievement-link";
 import { ProfilePicture } from "../player/profile-picture";
-import { Elo } from "../../client/client-db/elo";
 import { AbsentScore, absentScoreZero, buildDiffRows, RankedEntry, scoreDelta, SortBy } from "./what-changed-diff";
 import { FACTORS } from "../hall-of-fame/hall-of-fame-factors";
 import { ALL_PLAYERS, hallOfFameCategoryEntries } from "./what-changed-hall-of-fame-categories";
@@ -422,14 +421,16 @@ export const WhatChangedPage: React.FC = () => {
     () => endState?.leaderboard.getLeaderboard().rankedPlayers.map(({ id, rank, elo }) => ({ id, rank, score: elo })),
     [endState],
   );
-  // A player who is not on the overall leaderboard is unranked or retired, but
-  // still has an elo. The score delta of a player who becomes ranked or retires
-  // in the period is the change of that elo.
+  // A player who is not on the overall leaderboard is unranked or retired. A
+  // retired player still has an elo, an unranked player has none. The score
+  // delta of a player who retires in the period is the change of that elo.
   const actualAbsentScore = useMemo<AbsentScore>(
     () => (playerId, side) => {
       const state = side === "start" ? startState : endState;
       if (!state) return undefined;
-      return state.leaderboard.getCachedLeaderboardMap().get(playerId)?.elo ?? Elo.INITIAL_ELO;
+      const start = state.ranking.starts.get(playerId);
+      if (start === undefined) return undefined;
+      return state.leaderboard.getCachedLeaderboardMap().get(playerId)?.elo ?? start.startElo;
     },
     [startState, endState],
   );
@@ -790,7 +791,7 @@ export const WhatChangedPage: React.FC = () => {
               {achievementsInWindow.length > 0 && (
                 <div className="flex flex-col text-primary-text text-xs xs:text-sm md:text-base border-t border-primary-text/50">
                   {achievementsInWindow.slice(0, visibleAchievements).map((achievement, index) => {
-                    const label = getAchievementLabel(achievement.type, context.client.gameLimitForRanked);
+                    const label = getAchievementLabel(achievement.type);
                     return (
                       <div
                         key={`${achievement.type}-${achievement.earnedBy}-${achievement.earnedAt}-${index}`}

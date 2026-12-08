@@ -1,3 +1,4 @@
+import { rankAtGameCount, rankFromStart } from "../../../client/client-db/test-utils/ranking-test-utils";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { EventDbContext } from "../../../wrappers/event-db-context";
@@ -31,8 +32,8 @@ function game(winner: string, loser: string, day: number): EventType {
   };
 }
 
-function renderPage(events: EventType[]) {
-  const context = new TennisTable({ events });
+function renderPage(events: EventType[], rank: (events: EventType[]) => EventType[] = rankFromStart) {
+  const context = new TennisTable({ events: rank(events) });
   mockWorkerState = { result: context.whr.compute(), progress: 1 };
 
   return render(
@@ -101,14 +102,14 @@ describe("SkillRatingPage", () => {
   });
 
   it("hides an unranked player from the list until it is asked for", () => {
-    // 'Cy' plays 2 games, below the 5 a ranked place needs
+    // Each player is ranked at the player's game 5. 'Cy' plays 2 games, so 'Cy' is not ranked
     const events: EventType[] = [player("Ada"), player("Bo"), player("Cy")];
     for (let day = 0; day < 6; day++) {
       events.push(game("Ada", "Bo", day));
     }
     events.push(game("Ada", "Cy", 7), game("Bo", "Cy", 7));
 
-    renderPage(events);
+    renderPage(events, (all) => rankAtGameCount(all, 5));
 
     expect(playerColumn()).not.toContain("Cy");
 

@@ -1,6 +1,8 @@
 import { Elo } from "../elo";
 import { Game } from "../event-store/projectors/games-projector";
 import { Player } from "../event-store/projectors/players-projector";
+import { computeRankings } from "../ranking/ranking-engine";
+import { everyoneRanked } from "../test-utils/ranking-test-utils";
 
 function makePlayer(id: string): Player {
   return { id, name: id, active: true, createdAt: 0, updatedAt: 0 };
@@ -71,9 +73,10 @@ describe("Elo.calculateELO", () => {
 
 describe("Elo.eloCalculator", () => {
   const players = [makePlayer("p1"), makePlayer("p2"), makePlayer("p3")];
+  const allRanked = everyoneRanked(players);
 
   it("starts every player at 1000 with 0 games", () => {
-    const map = Elo.eloCalculator([], players);
+    const map = Elo.eloCalculator([], players, allRanked);
 
     expect(map.size).toBe(3);
     for (const id of ["p1", "p2", "p3"]) {
@@ -83,7 +86,7 @@ describe("Elo.eloCalculator", () => {
   });
 
   it("applies a game result to both players and increments totalGames", () => {
-    const map = Elo.eloCalculator([makeGame("g1", 1000, "p1", "p2")], players);
+    const map = Elo.eloCalculator([makeGame("g1", 1000, "p1", "p2")], players, allRanked);
 
     expect(map.get("p1")!.elo).toBe(1016);
     expect(map.get("p2")!.elo).toBe(984);
@@ -100,7 +103,7 @@ describe("Elo.eloCalculator", () => {
       makeGame("g2", 2000, "ghost", "p2"),
       makeGame("g3", 3000, "p1", "p2"),
     ];
-    const map = Elo.eloCalculator(games, players);
+    const map = Elo.eloCalculator(games, players, allRanked);
 
     // Only g3 counted
     expect(map.get("p1")!.elo).toBe(1016);
@@ -117,7 +120,7 @@ describe("Elo.eloCalculator", () => {
       makeGame("g3", 3000, "p3", "p1"),
       makeGame("g4", 4000, "p1", "p2"),
     ];
-    const map = Elo.eloCalculator(games, players);
+    const map = Elo.eloCalculator(games, players, allRanked);
     const total = Array.from(map.values()).reduce((sum, player) => sum + player.elo, 0);
 
     expect(total).toBeCloseTo(3 * 1000, 8);
@@ -127,7 +130,7 @@ describe("Elo.eloCalculator", () => {
     const games = [makeGame("g1", 1000, "p1", "p2"), makeGame("g2", 2000, "p2", "p1")];
     const calls: { gameId: string; pointsWon: number; winnersEloAfter: number }[] = [];
 
-    Elo.eloCalculator(games, players, (map, game, pointsWon) => {
+    Elo.eloCalculator(games, players, allRanked, (map, game, pointsWon) => {
       calls.push({ gameId: game.id, pointsWon, winnersEloAfter: map.get(game.winner)!.elo });
     });
 
@@ -147,10 +150,78 @@ describe("Elo.eloCalculator", () => {
     const games = [makeGame("g1", 1000, "p1", "ghost")];
     const calls: string[] = [];
 
-    Elo.eloCalculator(games, players, (_map, game) => {
+    Elo.eloCalculator(games, players, allRanked, (_map, game) => {
       calls.push(game.id);
     });
 
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("Elo.eloCalculator with rankings", () => {
+  const players = [makePlayer("p1"), makePlayer("p2"), makePlayer("p3")];
+  const start = (rankedAt: number, startElo: number) => ({ rankedAt, startElo });
+
+  it("moves no points when a player is not ranked, but counts the game", () => {
+    const calls: number[] = [];
+    const map = Elo.eloCalculator(
+      [makeGame("g1", 1000, "p1", "p2")],
+      players,
+      new Map([["p1", start(0, 1000)]]),
+      (_map, _game, pointsWon) => calls.push(pointsWon),
+    );
+
+    expect(calls).toEqual([0]);
+    expect(map.get("p1")).toMatchObject({ elo: 1000, ranked: true, totalGames: 1 });
+    expect(map.get("p2")).toMatchObject({ elo: 1000, ranked: false, totalGames: 1 });
+  });
+
+  it("starts a player at the start Elo, and the game at rankedAt moves no points", () => {
+    const rankings = new Map([
+      ["p1", start(0, 1200)],
+      ["p2", start(1000, 800)],
+    ]);
+    const games = [makeGame("g1", 1000, "p1", "p2"), makeGame("g2", 2000, "p2", "p1")];
+    const points: number[] = [];
+    const map = Elo.eloCalculator(games, players, rankings, (_map, _game, pointsWon) => points.push(pointsWon));
+
+    expect(points[0]).toBe(0);
+    expect(points[1]).toBeCloseTo(Elo.calculateELO(800, 1200).winnersNewElo - 800, 10);
+    expect(map.get("p1")!.elo + map.get("p2")!.elo).toBeCloseTo(2000, 8);
+  });
+
+  it("ranks a player after the last game, and a player with no games", () => {
+    const map = Elo.eloCalculator(
+      [makeGame("g1", 1000, "p1", "p2")],
+      players,
+      new Map([
+        ["p1", start(5000, 1100)],
+        ["p3", start(0, 900)],
+      ]),
+    );
+
+    expect(map.get("p1")).toMatchObject({ elo: 1100, ranked: true });
+    expect(map.get("p3")).toMatchObject({ elo: 900, ranked: true, totalGames: 0 });
+  });
+
+  it("gives the same Elo as computeRankings for the same ranking events", () => {
+    const games = [
+      makeGame("g1", 1000, "p1", "p2"),
+      makeGame("g2", 2000, "p2", "p3"),
+      makeGame("g3", 3000, "p3", "p1"),
+      makeGame("g4", 3000, "p1", "p2"),
+      makeGame("g5", 4000, "p1", "p3"),
+    ];
+    const events = [
+      { playerId: "p1", rankedAt: 0, startElo: 1000, source: "admin" as const, setAt: 1 },
+      { playerId: "p2", rankedAt: 2000, startElo: 950, source: "admin" as const, setAt: 1 },
+      { playerId: "p3", rankedAt: 3000, startElo: 1050, source: "admin" as const, setAt: 1 },
+    ];
+    const rankings = new Map(events.map((event) => [event.playerId, event]));
+
+    const map = Elo.eloCalculator(games, players, rankings);
+    const engine = computeRankings({ games, rankingEvents: events, rules: undefined });
+
+    for (const id of ["p1", "p2", "p3"]) expect(map.get(id)!.elo).toBeCloseTo(engine.elo.get(id)!, 10);
   });
 });

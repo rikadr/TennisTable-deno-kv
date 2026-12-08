@@ -1,8 +1,9 @@
+import { rankAtGameCount, rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
-// Default GuestClient has gameLimitForRanked = 5, so a player needs 5+ games
-// to be considered for ranking.
+// A player is ranked only with a PLAYER_RANKED event. Most tests rank all
+// players from the start. The gate tests rank each player at the 5th game.
 
 describe("Kingslayer Achievement", () => {
   const game = (id: string, time: number, winner: string, loser: string): EventType => ({
@@ -14,13 +15,12 @@ describe("Kingslayer Achievement", () => {
 
   // 5-player double round-robin (20 games). Outcomes: A beats B/C/D/E,
   // B beats C/D/E, C beats D/E, D beats E — each pair twice. After
-  // playback every player has 8 games (ranked) and standings are:
+  // playback every player has 8 games and standings are:
   //   A = 8W            → rank 1
   //   B = 6W 2L         → rank 2
   //   C = 4W 4L         → rank 3
   //   D = 2W 6L         → rank 4
   //   E = 0W 8L         → rank 5
-  // All 5 ranked from time 113 onward (A's 8th game).
   const fivePlayerSetup = (): EventType[] => {
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
@@ -55,7 +55,7 @@ describe("Kingslayer Achievement", () => {
     // in a follow-up match — kingslayer fires for B.
     const events = [...fivePlayerSetup(), game("ks", 1000, "b", "a")];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const kingslayers = tt.achievements.getAchievements("b").filter((x) => x.type === "kingslayer");
@@ -67,14 +67,14 @@ describe("Kingslayer Achievement", () => {
     // B beats C (rank 3). C is not rank 1, no kingslayer.
     const events = [...fivePlayerSetup(), game("g", 1000, "b", "c")];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("b").filter((x) => x.type === "kingslayer")).toHaveLength(0);
   });
 
   it("does NOT award kingslayer when no one is yet ranked", () => {
-    // Only 2 games — nobody has reached 5-game threshold.
+    // Only 2 games. A player is ranked at the 5th game, so nobody is ranked.
     const events: EventType[] = [
       { time: 1, stream: "alice", type: EventTypeEnum.PLAYER_CREATED, data: { name: "Alice" } },
       { time: 2, stream: "bob", type: EventTypeEnum.PLAYER_CREATED, data: { name: "Bob" } },
@@ -83,15 +83,16 @@ describe("Kingslayer Achievement", () => {
       game("g2", 200, "alice", "bob"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 5) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("alice").filter((x) => x.type === "kingslayer")).toHaveLength(0);
   });
 
   it("does NOT award when fewer than 5 players are ranked", () => {
-    // 4 players in a double round-robin (12 games). After playback all 4
-    // are ranked but rankedCount = 4 < 5. Alice (5th, unranked) beats A.
+    // 4 players in a double round-robin (12 games). Each player is ranked
+    // at the 5th game, so all 4 are ranked, but rankedCount = 4 < 5.
+    // Alice (1 game, unranked) beats A.
     // Without 5 ranked players the achievement does not fire.
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
@@ -116,7 +117,7 @@ describe("Kingslayer Achievement", () => {
     }
     events.push(game("ks", 1000, "alice", "a"));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 5) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("alice").filter((x) => x.type === "kingslayer")).toHaveLength(0);
@@ -134,7 +135,7 @@ describe("Kingslayer Achievement", () => {
       game("ks-2", 2000, "b", "a"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const kingslayers = tt.achievements.getAchievements("b").filter((x) => x.type === "kingslayer");
@@ -152,7 +153,7 @@ describe("Kingslayer Achievement", () => {
     }
     events.push(game("ks-2", 2000, "c", "b"));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const kingslayers = tt.achievements.getAchievements("c").filter((x) => x.type === "kingslayer");
@@ -171,7 +172,7 @@ describe("Kingslayer Achievement", () => {
     // one short of a kingslay.
     const events = [...fivePlayerSetup(), game("upset", 1000, "c", "b")];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getPlayerProgression("c")["kingslayer"].best).toBe(2);

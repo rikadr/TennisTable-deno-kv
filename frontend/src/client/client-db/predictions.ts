@@ -218,7 +218,7 @@ export class Predictions {
   // ---------------------------------------------------------------------------
 
   /**
-   * The players in an expected score calculation: the active players with enough games to be ranked.
+   * The players in an expected score calculation: the active players who are ranked at the time of the predictions.
    * An included player joins the calculation also when that player is unranked or retired.
    */
   getExpectedScorePlayerIds(include?: string | string[]): string[] {
@@ -226,8 +226,13 @@ export class Predictions {
     return this.getAllPlayerIds().filter((id) => {
       if (included.has(id)) return true;
       const isActive = this.parent.eventStore.playersProjector.getPlayer(id)?.active === true;
-      return this.getPlayerTotalGames(id) >= this.parent.client.gameLimitForRanked && isActive;
+      return this.isRanked(id) && isActive;
     });
+  }
+
+  /** True when the player is ranked at the time of the predictions */
+  isRanked(playerId: string): boolean {
+    return this.parent.ranking.isRankedAt(playerId, this.referenceTime);
   }
 
   /** The predicted fraction for each pair of the players. A pair with no prediction is left out. */
