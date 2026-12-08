@@ -6,6 +6,8 @@ import {
   hasAllPoints,
   MIN_RANKED_PLAYERS,
   RankingRequirements,
+  roundStartElo,
+  START_ELO_STEP,
 } from "../../ranking/ranking-engine";
 
 const PLAYERS = ["a", "b", "c", "d", "e", "f"];
@@ -82,8 +84,18 @@ describe("computeRankings", () => {
     expect(rankedAt.size).toBe(1);
 
     const starts = PLAYERS.map((id) => result.rankings.get(id)!.startElo);
-    expect(Math.abs(sum(starts) - PLAYERS.length * 1000)).toBeLessThanOrEqual(PLAYERS.length);
-    for (let i = 1; i < starts.length; i++) expect(starts[i - 1]).toBeGreaterThan(starts[i]);
+    // Each start is rounded to the nearest START_ELO_STEP, so the total can move half a step per player
+    expect(Math.abs(sum(starts) - PLAYERS.length * 1000)).toBeLessThanOrEqual((PLAYERS.length * START_ELO_STEP) / 2);
+    for (let i = 1; i < starts.length; i++) expect(starts[i - 1]).toBeGreaterThanOrEqual(starts[i]);
+    expect(starts[0]).toBeGreaterThan(starts[starts.length - 1]);
+  });
+
+  it("rounds a calculated start Elo to the nearest START_ELO_STEP", () => {
+    const result = computeRankings({ games: roundRobin(2), rankingEvents: [], rules: RULES });
+    for (const ranking of result.rankings.values()) expect(ranking.startElo % START_ELO_STEP).toBe(0);
+    expect(roundStartElo(1024)).toBe(1000);
+    expect(roundStartElo(1025)).toBe(1050);
+    expect(roundStartElo(-30)).toBe(-50);
   });
 
   it("waits until MIN_RANKED_PLAYERS players meet the rules", () => {
