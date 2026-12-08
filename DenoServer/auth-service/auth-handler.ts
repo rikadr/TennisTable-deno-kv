@@ -11,6 +11,7 @@ const resources = {
   roles: ["write"],
   event: ["manage"],
   tournament: ["create", "update", "delete"],
+  ranking: ["rank-player", "set-rules"],
   "live-game": ["update"],
 } as const;
 
@@ -22,6 +23,7 @@ const roles: Record<string, { resource: string; actions: "*" | string[] }[]> = {
     { resource: "user", actions: "*" },
     { resource: "event", actions: "*" },
     { resource: "tournament", actions: "*" },
+    { resource: "ranking", actions: "*" },
     { resource: "live-game", actions: "*" },
   ],
 };

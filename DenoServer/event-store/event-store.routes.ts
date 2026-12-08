@@ -66,6 +66,21 @@ export function registerEventStoreRoutes(api: Router) {
         return;
       }
     }
+    // An automatic PLAYER_RANKED has no access check. Any client posts it when
+    // a player meets the ranking rules, and the frontend counts only the first
+    // one of each player. An admin PLAYER_RANKED replaces it, so it needs access.
+    if (eventPayload.type === EventTypeEnum.PLAYER_RANKED && eventPayload.data.source !== "auto") {
+      if ((await hasAccess(context, "ranking", "rank-player")) === false) {
+        context.response.status = 403;
+        return;
+      }
+    }
+    if (eventPayload.type === EventTypeEnum.RANKING_RULES_SET) {
+      if ((await hasAccess(context, "ranking", "set-rules")) === false) {
+        context.response.status = 403;
+        return;
+      }
+    }
     // TOURNAMENT_SET_PLAYER_ORDER has no access check — any authenticated
     // client can submit it because it is auto-seeded on tournament start and
     // the backend's atomic uniqueness check on event time prevents duplicates.
