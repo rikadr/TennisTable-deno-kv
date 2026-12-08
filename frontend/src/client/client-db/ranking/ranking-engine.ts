@@ -66,6 +66,8 @@ export function meetsRules(progress: RankingProgress, rules: RankingRequirements
  * - No player is ranked by the rules until MIN_RANKED_PLAYERS players meet them. Then they are
  *   all ranked at the same time. When nobody is ranked yet, they start at 1000 and are solved
  *   together, so the total stays the number of players times 1000.
+ * - A calculated start Elo is rounded to the nearest START_ELO_STEP. Players can thus start at
+ *   the same Elo. The leaderboard orders players with the same Elo by the tiebreak rules.
  *
  * The result depends only on the games, the events and the rules, so every client calculates
  * the same values.
@@ -111,7 +113,7 @@ export function computeRankings(input: {
     const model = strengthsAt(time);
     const seeds = elo.size === 0 ? seedTogether(model, playerIds) : seedAgainstPool(model, playerIds, elo);
     for (const playerId of playerIds) {
-      const startElo = Math.round(seeds.get(playerId)!);
+      const startElo = roundStartElo(seeds.get(playerId)!);
       rankings.set(playerId, { playerId, rankedAt: time, startElo, origin: "calculated" });
       elo.set(playerId, startElo);
     }
@@ -163,6 +165,13 @@ export function computeRankings(input: {
   activateFixed(() => true);
 
   return { rankings, progress, elo };
+}
+
+/** A calculated start Elo is a multiple of this */
+export const START_ELO_STEP = 50;
+
+export function roundStartElo(elo: number): number {
+  return Math.round(elo / START_ELO_STEP) * START_ELO_STEP;
 }
 
 /** The first ranked players: each starts at 1000, then the expected scores are solved together */
