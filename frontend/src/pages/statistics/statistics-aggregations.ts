@@ -38,6 +38,7 @@
  */
 
 import { Elo, RankingStarts } from "../../client/client-db/elo";
+import { compareRankOrder, RankOrderStats } from "../../client/client-db/ranking/rank-order";
 import { isTrackedGame } from "../../client/client-db/achievements";
 import { Game } from "../../client/client-db/event-store/projectors/games-projector";
 import { Player } from "../../client/client-db/event-store/projectors/players-projector";
@@ -1525,7 +1526,20 @@ export function rankMovement(
   summaries: PlayerSummaryLike[],
   cutoff: number,
   rankings: RankingStarts,
+  createdAt: (playerId: string) => number | undefined = () => undefined,
 ): RankMovement | undefined {
+  // The leaderboard order, with the tiebreak rules, from the games up to `until`
+  const orderStats = (summary: PlayerSummaryLike, elo: number, until: number): RankOrderStats => {
+    const games = summary.games.filter((game) => game.time <= until);
+    return {
+      elo,
+      wins: games.filter((game) => game.result === "win").length,
+      games: games.length,
+      firstGameAt: games[0]?.time,
+      createdAt: createdAt(summary.id) ?? Infinity,
+    };
+  };
+
   const before = summaries
     .filter((summary) => {
       const rankedAt = rankings.get(summary.id)?.rankedAt;
@@ -1533,17 +1547,18 @@ export function rankMovement(
     })
     .map((summary) => {
       const rankedBefore = summary.games.filter((game) => game.time <= cutoff && game.ranked);
-      return { id: summary.id, elo: rankedBefore.at(-1)?.eloAfterGame ?? rankings.get(summary.id)!.startElo };
+      const elo = rankedBefore.at(-1)?.eloAfterGame ?? rankings.get(summary.id)!.startElo;
+      return { id: summary.id, stats: orderStats(summary, elo, cutoff) };
     });
 
   const now = summaries
     .filter((summary) => rankings.has(summary.id))
-    .map((summary) => ({ id: summary.id, elo: summary.elo }));
+    .map((summary) => ({ id: summary.id, stats: orderStats(summary, summary.elo, Infinity) }));
 
   if (before.length < 2 || now.length < 2) return undefined;
 
-  const rankOf = (players: { id: string; elo: number }[]): Map<string, number> => {
-    const sorted = [...players].sort((a, b) => b.elo - a.elo);
+  const rankOf = (players: { id: string; stats: RankOrderStats }[]): Map<string, number> => {
+    const sorted = [...players].sort((a, b) => compareRankOrder(a.stats, b.stats));
     return new Map(sorted.map((player, index) => [player.id, index + 1]));
   };
 
@@ -1575,5 +1590,5 @@ export function rankMovement(
 export type PlayerSummaryLike = {
   id: string;
   elo: number;
-  games: { time: number; eloAfterGame: number; ranked: boolean }[];
+  games: { time: number; eloAfterGame: number; ranked: boolean; result?: "win" | "loss" }[];
 };

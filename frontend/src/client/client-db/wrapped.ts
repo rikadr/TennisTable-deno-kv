@@ -5,6 +5,7 @@ import { HallOfFameFactorKey } from "./hall-of-fame";
 import { PairStats } from "./pair-stats";
 import { PlayerStrengths } from "./player-strengths";
 import { Predictions } from "./predictions";
+import { RankTiebreaks } from "./ranking/rank-order";
 import { TennisTable } from "./tennis-table";
 
 export type WrappedOpponent = { playerId: string; games: number; wins: number; losses: number };
@@ -594,6 +595,8 @@ export class Wrapped {
       const start = starts.get(id);
       return start !== undefined && start.rankedAt <= time ? start.startElo : undefined;
     };
+    // Orders players with the same Elo, like the leaderboard
+    const tiebreaks = new RankTiebreaks((id) => playersProjector.getPlayer(id)?.createdAt);
     const rankNow = (map: Map<string, PlayerWithElo>, time: number): number | undefined => {
       const own = eloAt(map, playerId, time);
       if (own === undefined) return undefined;
@@ -601,7 +604,7 @@ export class Wrapped {
       for (const id of map.keys()) {
         if (id === playerId || !isActive(id)) continue;
         const elo = eloAt(map, id, time);
-        if (elo !== undefined && elo > own) higher++;
+        if (elo !== undefined && tiebreaks.isAhead({ id, elo }, { id: playerId, elo: own })) higher++;
       }
       return higher + 1;
     };
@@ -613,6 +616,7 @@ export class Wrapped {
 
     const games = this.parent.games.filter((game) => game.playedAt < end);
     const final = Elo.eloCalculator(games, this.parent.allPlayers, starts, (map, game) => {
+      tiebreaks.addGame(game);
       if (game.playedAt < start) {
         startRank = rankNow(map, game.playedAt);
         return;

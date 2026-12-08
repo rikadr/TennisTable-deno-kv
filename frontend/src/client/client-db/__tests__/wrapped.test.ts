@@ -247,9 +247,10 @@ describe("Wrapped", () => {
 
       expect(rank.start).toBeUndefined();
       expect(rank.becameRankedAt).toBe(day(5).getTime());
-      expect(rank.history.map((point) => point.rank)).toEqual([undefined, undefined, undefined, undefined, 1, 1]);
+      // On day 5 all 3 players have 1000 Elo and 5 wins. B has more games, so B is ahead of A
+      expect(rank.history.map((point) => point.rank)).toEqual([undefined, undefined, undefined, undefined, 2, 1]);
       expect(rank.end).toBe(1);
-      expect(rank.best).toEqual({ rank: 1, at: new Date(2026, 2, 5).getTime() });
+      expect(rank.best).toEqual({ rank: 1, at: new Date(2026, 2, 6).getTime() });
       expect(rank.rankedPlayers).toBe(3);
     });
 

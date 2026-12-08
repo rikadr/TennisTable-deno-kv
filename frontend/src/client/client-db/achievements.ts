@@ -1,4 +1,5 @@
 import { Elo } from "./elo";
+import { compareRankOrder, RankTiebreaks } from "./ranking/rank-order";
 import { EventTypeEnum } from "./event-store/event-types";
 import { Game } from "./event-store/projectors/games-projector";
 import { SkippedGame } from "./event-store/projectors/tournaments-projector";
@@ -2004,6 +2005,8 @@ export class Achievements {
     for (const player of this.parent.allPlayers) {
       playerMap.set(player.id, { elo: Elo.INITIAL_ELO, totalGames: 0, ranked: false });
     }
+    // Orders players with the same Elo, like the leaderboard
+    const tiebreaks = new RankTiebreaks((id) => this.parent.eventStore.playersProjector.getPlayer(id)?.createdAt);
 
     // Per-player active-status timeline: each entry is a transition.
     // PLAYER_CREATED -> active=true, PLAYER_DEACTIVATED -> false,
@@ -2049,7 +2052,7 @@ export class Achievements {
         if (otherId === playerId) continue;
         if (!other.ranked) continue;
         if (!isActiveAt(otherId, atTime)) continue;
-        if (other.elo > player.elo) higher++;
+        if (tiebreaks.isAhead({ id: otherId, elo: other.elo }, { id: playerId, elo: player.elo })) higher++;
       }
       return higher + 1;
     };
@@ -2160,7 +2163,7 @@ export class Achievements {
       for (const [id, p] of playerMap) {
         if (!p.ranked) continue;
         if (!isActiveAt(id, atTime)) continue;
-        if (!best || p.elo > best.elo) best = { id, elo: p.elo };
+        if (!best || tiebreaks.isAhead({ id, elo: p.elo }, best)) best = { id, elo: p.elo };
       }
       return best?.id ?? null;
     };
@@ -2406,8 +2409,10 @@ export class Achievements {
       // Apply Elo update.
       winner.totalGames++;
       loser.totalGames++;
+      const winnerOrderBefore = tiebreaks.stats(game.winner, winner.elo);
+      const loserOrderBefore = tiebreaks.stats(game.loser, loser.elo);
+      tiebreaks.addGame(game);
       const winnerEloBefore = winner.elo;
-      const loserEloBefore = loser.elo;
       if (winner.ranked && loser.ranked) {
         const { winnersNewElo, losersNewElo } = Elo.calculateELO(winner.elo, loser.elo);
         winner.elo = winnersNewElo;
@@ -2537,17 +2542,22 @@ export class Achievements {
         // be, so one comparison covers the first jump and every jump after.
         const reachesRecord = ranksJumped >= (currentRecord ?? 2);
         if (reachesRecord) {
-          // Leapfrogged players: ranked active players whose pre-match Elo
-          // was above the winner's pre-match Elo but who now sit below
-          // the winner's post-match Elo. Only winner and loser had their
-          // Elo change, so for everyone else pre = post = `other.elo`.
+          // Leapfrogged players: ranked active players who were ahead of the
+          // winner before the match and are behind the winner after it, in
+          // the leaderboard order. Only the winner and the loser changed, so
+          // for everyone else the order values before and after are the same.
           const leapfroggedPlayers: string[] = [];
+          const winnerOrderAfter = tiebreaks.stats(game.winner, winner.elo);
           for (const [otherId, other] of playerMap) {
             if (otherId === game.winner) continue;
             if (!other.ranked) continue;
             if (!isActiveAt(otherId, game.playedAt)) continue;
-            const otherEloBefore = otherId === game.loser ? loserEloBefore : other.elo;
-            if (otherEloBefore > winnerEloBefore && other.elo < winner.elo) {
+            const otherOrderAfter = tiebreaks.stats(otherId, other.elo);
+            const otherOrderBefore = otherId === game.loser ? loserOrderBefore : otherOrderAfter;
+            if (
+              compareRankOrder(otherOrderBefore, winnerOrderBefore) < 0 &&
+              compareRankOrder(otherOrderAfter, winnerOrderAfter) > 0
+            ) {
               leapfroggedPlayers.push(otherId);
             }
           }

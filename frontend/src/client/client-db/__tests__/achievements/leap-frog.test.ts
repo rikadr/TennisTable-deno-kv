@@ -99,7 +99,7 @@ describe("Leap Frog Achievement", () => {
     expect(tt.achievements.leapFrogRecord).toStrictEqual({ ranksJumped: undefined, holder: undefined });
   });
 
-  it("awards the first 2-rank jump and establishes the league record", () => {
+  it("awards the first jump of 2 or more ranks and establishes the league record", () => {
     const { events } = buildScenario([3]);
 
     const tt = new TennisTable({ events: rankFromStart(events) });
@@ -111,19 +111,21 @@ describe("Leap Frog Achievement", () => {
     expect(awards[0].data).toStrictEqual({
       opponent: "c0",
       gameId: "g-x0-c0-11",
-      ranksJumped: 2,
-      fromRank: 5,
+      // x0 and c0 both have 984 Elo, 0 wins and 1 game. c0 played first, so c0 is ahead of x0
+      ranksJumped: 3,
+      fromRank: 6,
       toRank: 3,
       fromElo: 984,
       toElo: 1000,
-      leapfroggedPlayers: ["c1", "c2"],
+      leapfroggedPlayers: ["c0", "c1", "c2"],
       previousRecord: undefined, // first jump to set the record
     });
-    expect(tt.achievements.leapFrogRecord).toStrictEqual({ ranksJumped: 2, holder: "x0" });
+    expect(tt.achievements.leapFrogRecord).toStrictEqual({ ranksJumped: 3, holder: "x0" });
   });
 
   it("re-awards a jump that reaches the standing record (record chain)", () => {
-    // Clusters of 3 → 6 → 9 make x0/x1/x2 jump 2 → 5 → 8. A fourth challenger
+    // Clusters of 3 → 6 → 9 make x0/x1/x2 jump 3 → 5 → 8. x0 also passes c0, which has the
+    // same Elo and played first. A fourth challenger
     // over the same (ungrown) 9-cluster makes the same 8-rank jump, which
     // equals the record.
     const { events, challengerIds } = buildScenario([3, 6, 9, 9]);
@@ -138,11 +140,11 @@ describe("Leap Frog Achievement", () => {
       .map((a) => a.data as { ranksJumped: number; previousRecord?: number });
 
     const jumps = chain.map((d) => d.ranksJumped);
-    expect(jumps).toStrictEqual([2, 5, 8, 8]);
+    expect(jumps).toStrictEqual([3, 5, 8, 8]);
 
     // Each award reached the record standing at the time, and previousRecord
     // links to it (undefined for the first).
-    expect(chain.map((d) => d.previousRecord)).toStrictEqual([undefined, 2, 5, 8]);
+    expect(chain.map((d) => d.previousRecord)).toStrictEqual([undefined, 3, 5, 8]);
 
     // The 4th challenger equalled the record, so the award is theirs and the
     // record stays where it was set.
@@ -151,7 +153,7 @@ describe("Leap Frog Achievement", () => {
   });
 
   it("progression reports the personal-best jump against the league record", () => {
-    // x0 jumps 2, x1 jumps 5 → record ends at 5 held by x1.
+    // x0 jumps 3, x1 jumps 5 → record ends at 5 held by x1.
     const { events } = buildScenario([3, 6]);
 
     const tt = new TennisTable({ events: rankFromStart(events) });
@@ -164,7 +166,7 @@ describe("Leap Frog Achievement", () => {
     expect(x1.earned).toBe(1);
 
     const x0 = tt.achievements.getPlayerProgression("x0")["leap-frog"];
-    expect(x0.current).toBe(2);
+    expect(x0.current).toBe(3);
     expect(x0.target).toBe(5);
     expect(x0.recordHolder).toBe("x1");
     expect(x0.earned).toBe(1);

@@ -50,7 +50,12 @@ export const LeagueTab: React.FC = () => {
     const summaries = Array.from(context.leaderboard.getCachedLeaderboardMap().values()).filter((summary) =>
       activeIds.has(summary.id),
     );
-    return rankMovement(summaries, Date.now() - MOVEMENT_WINDOW_DAYS * DAY_MS, context.ranking.starts);
+    return rankMovement(
+      summaries,
+      Date.now() - MOVEMENT_WINDOW_DAYS * DAY_MS,
+      context.ranking.starts,
+      (id) => context.eventStore.playersProjector.getPlayer(id)?.createdAt,
+    );
   }, [context, activeIds]);
 
   return (

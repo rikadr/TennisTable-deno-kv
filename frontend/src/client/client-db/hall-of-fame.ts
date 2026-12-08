@@ -1,4 +1,5 @@
 import { Elo } from "./elo";
+import { compareRankOrder, RankTiebreaks } from "./ranking/rank-order";
 import { MIN_RANKED_PLAYERS } from "./ranking/ranking-engine";
 import { EventTypeEnum } from "./event-store/event-types";
 import { TennisTable } from "./tennis-table";
@@ -540,11 +541,14 @@ export class HallOfFame {
     let currentPodium: string[] = [];
     let lastTime: number | undefined;
 
+    // Orders players with the same Elo, like the leaderboard
+    const tiebreaks = new RankTiebreaks((id) => this.parent.eventStore.playersProjector.getPlayer(id)?.createdAt);
+
     const recomputePodium = (): string[] => {
       const ranked = Array.from(playerState.entries()).filter(([, s]) => s.active && s.ranked);
       if (ranked.length < MIN_RANKED_FOR_PODIUM) return [];
       return ranked
-        .sort((a, b) => b[1].elo - a[1].elo)
+        .sort((a, b) => compareRankOrder(tiebreaks.stats(a[0], a[1].elo), tiebreaks.stats(b[0], b[1].elo)))
         .slice(0, PODIUM_SIZE)
         .map(([id]) => id);
     };
@@ -581,6 +585,7 @@ export class HallOfFame {
         if (winner && loser) {
           winner.totalGames++;
           loser.totalGames++;
+          tiebreaks.addGame({ winner: entry.winner, loser: entry.loser, playedAt: entry.time });
           if (winner.ranked && loser.ranked) {
             const { winnersNewElo, losersNewElo } = Elo.calculateELO(winner.elo, loser.elo);
             winner.elo = winnersNewElo;

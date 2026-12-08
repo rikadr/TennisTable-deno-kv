@@ -1,4 +1,5 @@
 import { Elo } from "./elo";
+import { compareRankOrder, RankOrderStats } from "./ranking/rank-order";
 import { TennisTable } from "./tennis-table";
 import { LeaderboardDTO, PlayerComparison, PlayerSummary } from "./types";
 
@@ -37,7 +38,7 @@ export class Leaderboard {
     const rankedPlayers: LeaderboardDTO["rankedPlayers"] = Array.from(leaderboardMap.values())
       .filter((player) => isRanked(player.id))
       .filter((player) => isActive(player.id))
-      .sort((a, b) => b.elo - a.elo)
+      .sort((a, b) => compareRankOrder(this.rankOrderStats(a), this.rankOrderStats(b)))
       .map((player, index) => ({
         ...player,
         rank: index + 1,
@@ -111,14 +112,14 @@ export class Leaderboard {
     const playerIsRanked = this.parent.ranking.isRanked(id);
 
     const isActive = (playerId: string) => this.parent.eventStore.playersProjector.getPlayer(playerId)?.active === true;
-    const playersWithHigherElo = Array.from(leaderboardMap.values()).reduce(
-      (acc, otherPlayer) =>
-        (acc +=
-          this.parent.ranking.isRanked(otherPlayer.id) && otherPlayer.elo > player.elo && isActive(otherPlayer.id)
-            ? 1
-            : 0),
-      0,
-    );
+    const ownStats = this.rankOrderStats(player);
+    const playersAhead = Array.from(leaderboardMap.values()).filter(
+      (otherPlayer) =>
+        otherPlayer.id !== id &&
+        this.parent.ranking.isRanked(otherPlayer.id) &&
+        isActive(otherPlayer.id) &&
+        compareRankOrder(this.rankOrderStats(otherPlayer), ownStats) < 0,
+    ).length;
 
     // Points distrubution
 
@@ -144,7 +145,7 @@ export class Leaderboard {
     return {
       ...player,
       isRanked: playerIsRanked,
-      rank: playerIsRanked ? playersWithHigherElo + 1 : undefined,
+      rank: playerIsRanked ? playersAhead + 1 : undefined,
       streaks,
       pointsDistrubution,
       gamesDistribution,
@@ -188,6 +189,17 @@ export class Leaderboard {
       allPlayers: this.parent.players.map((p) => p.name).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
     };
   }
+  /** The values that order a player on the leaderboard. Players with the same Elo are ordered by the tiebreak rules */
+  private rankOrderStats(player: PlayerSummary): RankOrderStats {
+    return {
+      elo: player.elo,
+      wins: player.wins,
+      games: player.games.length,
+      firstGameAt: player.games[0]?.time,
+      createdAt: this.parent.eventStore.playersProjector.getPlayer(player.id)?.createdAt ?? Infinity,
+    };
+  }
+
   getCachedLeaderboardMap() {
     if (this._leaderBoardMapCache !== undefined) return this._leaderBoardMapCache;
     const leaderboardMap = this._getLeaderboardMap();

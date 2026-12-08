@@ -1291,7 +1291,7 @@ describe("rankMovement", () => {
   const summary = (id: string, elo: number, history: { time: number; eloAfterGame: number }[]) => ({
     id,
     elo,
-    games: history.map((entry) => ({ ...entry, ranked: true })),
+    games: history.map((entry) => ({ ...entry, ranked: true, result: "win" as const })),
   });
   const rankedAt = (entries: [string, number][]) =>
     new Map(entries.map(([id, time]) => [id, { rankedAt: time, startElo: 1000 }]));

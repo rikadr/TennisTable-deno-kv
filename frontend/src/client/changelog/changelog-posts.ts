@@ -61,7 +61,10 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
         "The player page and the unranked players on the dashboard show the progress toward each rule. No player is ranked until 5 players meet the rules.",
       ),
       text(
-        "When a player becomes ranked, the app calculates the expected score from the games up to that time. The player starts with that score. A game moves points only when both players are ranked. So the games before a player is ranked change no score, and the total of all points stays the sum of the start scores.",
+        "When a player becomes ranked, the app calculates the expected score from the games up to that time. The player starts with that score, rounded to the nearest 50. A game moves points only when both players are ranked. So the games before a player is ranked change no score, and the total of all points stays the sum of the start scores.",
+      ),
+      text(
+        "The leaderboard gives each player a different place. Players with the same score are in this order: more wins, more games, the earlier first game, the earlier registration.",
       ),
       text(
         "The scores, the ranks and the score history change for all players, also back in time. Before, every player started at 1000. A new player who was weaker or stronger than 1000 moved points to or from the ranked players for many games. The new scores are more correct.",
