@@ -37,7 +37,7 @@
  * counts.
  */
 
-import { Elo } from "../../client/client-db/elo";
+import { Elo, RankingStarts } from "../../client/client-db/elo";
 import { isTrackedGame } from "../../client/client-db/achievements";
 import { Game } from "../../client/client-db/event-store/projectors/games-projector";
 import { Player } from "../../client/client-db/event-store/projectors/players-projector";
@@ -98,7 +98,14 @@ export type PreGameStanding = {
    * weaker player is when the two ratings are exactly equal.
    */
   played: { winner: number; loser: number };
+  /** Whether each player was ranked at the game. The rating of an unranked player has no meaning */
+  ranked: { winner: boolean; loser: boolean };
 };
+
+/** True when both players were ranked, so the ratings before the game have a meaning */
+export function isBothRanked({ ranked }: PreGameStanding): boolean {
+  return ranked.winner && ranked.loser;
+}
 
 /**
  * Walks every game once and reports where both players stood BEFORE it.
@@ -107,19 +114,22 @@ export type PreGameStanding = {
  * result, so the map holds the ratings after the game. Elo here is zero-sum:
  * the winner gains exactly what the loser loses, and that swing is the third
  * callback argument. So the ratings before the game follow by arithmetic, and
- * the games played before it are one fewer than the map holds.
+ * the games played before it are one fewer than the map holds. A player who
+ * becomes ranked at the game is ranked only after the callback.
  */
 export function forEachGameWithPreGameStanding(
   games: Game[],
   players: Player[],
+  rankings: RankingStarts,
   onGame: (game: Game, standing: PreGameStanding) => void,
 ): void {
-  Elo.eloCalculator(games, players, (map, game, pointsWon) => {
+  Elo.eloCalculator(games, players, rankings, (map, game, pointsWon) => {
     const winner = map.get(game.winner)!;
     const loser = map.get(game.loser)!;
     onGame(game, {
       elo: { winner: winner.elo - pointsWon, loser: loser.elo + pointsWon },
       played: { winner: winner.totalGames - 1, loser: loser.totalGames - 1 },
+      ranked: { winner: winner.ranked, loser: loser.ranked },
     });
   });
 }
@@ -133,7 +143,10 @@ export function forEachGameWithPreGameStanding(
  * one. When the two are equal on the rating and on the experience there is no
  * weaker player, and the caller leaves the game out.
  */
-export function weakerPlayer({ elo, played }: PreGameStanding): "winner" | "loser" | undefined {
+export function weakerPlayer(standing: PreGameStanding): "winner" | "loser" | undefined {
+  // Without two ratings there is no weaker player
+  if (!isBothRanked(standing)) return undefined;
+  const { elo, played } = standing;
   if (elo.winner !== elo.loser) return elo.winner < elo.loser ? "winner" : "loser";
   if (played.winner !== played.loser) return played.winner < played.loser ? "winner" : "loser";
   return undefined;
@@ -426,7 +439,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function gameLevelStats(
   games: Game[],
   players: Player[],
-  gameLimitForRanked: number,
+  rankings: RankingStarts,
   cutoff: number,
 ): GameLevelStats | undefined {
   const gaps: number[] = [];
@@ -438,19 +451,18 @@ export function gameLevelStats(
   let oneRanked = 0;
   let neitherRanked = 0;
 
-  forEachGameWithPreGameStanding(games, players, (game, standing) => {
+  forEachGameWithPreGameStanding(games, players, rankings, (game, standing) => {
     const key = pairKey(game.winner, game.loser);
     const met = lastMeeting.get(key);
     lastMeeting.set(key, game.playedAt);
     if (game.playedAt < cutoff) return;
 
     played++;
-    gaps.push(Math.abs(standing.elo.winner - standing.elo.loser));
+    if (isBothRanked(standing)) gaps.push(Math.abs(standing.elo.winner - standing.elo.loser));
     if (met === undefined) firstMeetings++;
     else daysSince.push((game.playedAt - met) / DAY_MS);
 
-    const ranked =
-      (standing.played.winner >= gameLimitForRanked ? 1 : 0) + (standing.played.loser >= gameLimitForRanked ? 1 : 0);
+    const ranked = (standing.ranked.winner ? 1 : 0) + (standing.ranked.loser ? 1 : 0);
     if (ranked === 2) bothRanked++;
     else if (ranked === 1) oneRanked++;
     else neitherRanked++;
@@ -1059,10 +1071,12 @@ export const CLOSE_MATCHUP_GAP = 100;
  * The games from `cutoff` on where the rating gap before the game is below
  * CLOSE_MATCHUP_GAP. The whole history walks for the ratings.
  */
-export function closeMatchups(games: Game[], players: Player[], cutoff: number): Game[] {
+export function closeMatchups(games: Game[], players: Player[], rankings: RankingStarts, cutoff: number): Game[] {
   const close: Game[] = [];
-  forEachGameWithPreGameStanding(games, players, (game, { elo }) => {
-    if (game.playedAt >= cutoff && Math.abs(elo.winner - elo.loser) < CLOSE_MATCHUP_GAP) close.push(game);
+  forEachGameWithPreGameStanding(games, players, rankings, (game, standing) => {
+    const { elo } = standing;
+    if (game.playedAt >= cutoff && isBothRanked(standing) && Math.abs(elo.winner - elo.loser) < CLOSE_MATCHUP_GAP)
+      close.push(game);
   });
   return close;
 }
@@ -1123,14 +1137,19 @@ function badSideSetsResult({ games, won, expected }: BadSideSetsCount): BadSideS
  * sides after every set that is every game of 2 or 4 sets, so most of these
  * games went to a deciding set.
  */
-export function tableSidesByRating(games: Game[], players: Player[], cutoff: number): TableSideRatingStats | undefined {
+export function tableSidesByRating(
+  games: Game[],
+  players: Player[],
+  rankings: RankingStarts,
+  cutoff: number,
+): TableSideRatingStats | undefined {
   let withSides = 0;
   let firstSetUnequal = 0;
   let strongerOnTheBadSide = 0;
   const close: BadSideSetsCount = { games: 0, won: 0, expected: 0 };
   const all: BadSideSetsCount = { games: 0, won: 0, expected: 0 };
 
-  forEachGameWithPreGameStanding(games, players, (game, standing) => {
+  forEachGameWithPreGameStanding(games, players, rankings, (game, standing) => {
     if (game.playedAt < cutoff) return;
     const sides = game.score?.gameWinnerSides;
     if (sides === undefined || sides.every((side) => side === null)) return;
@@ -1193,9 +1212,16 @@ export type GapDistribution = {
  *  - "losses" takes the loser's view, which is the opposite sign.
  *  - "all" takes both, so the distribution is symmetric about zero.
  */
-export function ratingGapDistribution(games: Game[], players: Player[], view: GapView): GapDistribution | undefined {
+export function ratingGapDistribution(
+  games: Game[],
+  players: Player[],
+  rankings: RankingStarts,
+  view: GapView,
+): GapDistribution | undefined {
   const gaps: number[] = [];
-  forEachGameWithPreGameStanding(games, players, (game, { elo }) => {
+  forEachGameWithPreGameStanding(games, players, rankings, (game, standing) => {
+    if (!isBothRanked(standing)) return;
+    const { elo } = standing;
     if (view === "all" || view === "wins") gaps.push(elo.loser - elo.winner);
     if (view === "all" || view === "losses") gaps.push(elo.winner - elo.loser);
   });
@@ -1250,12 +1276,12 @@ export type UpsetRate = {
  * `weakerPlayer` decides each game, and a game with no weaker player is left
  * out.
  */
-export function upsetRate(games: Game[], players: Player[]): UpsetRate | undefined {
+export function upsetRate(games: Game[], players: Player[], rankings: RankingStarts): UpsetRate | undefined {
   const groups = new Map<number, { total: number; upsets: number }>();
   let total = 0;
   let favouriteWins = 0;
 
-  forEachGameWithPreGameStanding(games, players, (game, standing) => {
+  forEachGameWithPreGameStanding(games, players, rankings, (game, standing) => {
     const weaker = weakerPlayer(standing);
     if (weaker === undefined) return;
 
@@ -1360,7 +1386,7 @@ const ACTIVATION_EVENTS: EventTypeEnum[] = [
  *
  * Every month uses the players of that month. The events rebuild the group of
  * active players at the end of the month, and a player of that group counts as
- * ranked when they have enough games against the others in it. So a point
+ * ranked when the player is ranked before the end of the month. So a point
  * reads "of the pairs that existed then, this share had met". This is the same
  * measure as the admin diversity chart, by month instead of by week.
  *
@@ -1369,7 +1395,7 @@ const ACTIVATION_EVENTS: EventTypeEnum[] = [
 export function pairingCoverage(
   games: Game[],
   events: EventType[],
-  gameLimitForRanked: number,
+  rankings: RankingStarts,
 ): PairingCoverage | undefined {
   if (games.length === 0) return undefined;
 
@@ -1379,8 +1405,6 @@ export function pairingCoverage(
 
   /** Every pair that has met, whether or not both players are still active. */
   const met = new Set<string>();
-  /** How many games each player has played against each opponent. */
-  const gamesAgainst = new Map<string, Map<string, number>>();
   const active = new Set<string>();
 
   let gameIndex = 0;
@@ -1390,14 +1414,6 @@ export function pairingCoverage(
     while (gameIndex < games.length && games[gameIndex].playedAt < end) {
       const game = games[gameIndex++];
       met.add(pairKey(game.winner, game.loser));
-
-      const winnerCounts = gamesAgainst.get(game.winner) ?? new Map<string, number>();
-      winnerCounts.set(game.loser, (winnerCounts.get(game.loser) ?? 0) + 1);
-      gamesAgainst.set(game.winner, winnerCounts);
-
-      const loserCounts = gamesAgainst.get(game.loser) ?? new Map<string, number>();
-      loserCounts.set(game.winner, (loserCounts.get(game.winner) ?? 0) + 1);
-      gamesAgainst.set(game.loser, loserCounts);
     }
   };
 
@@ -1423,17 +1439,12 @@ export function pairingCoverage(
     return percent(pairsMet, possiblePairs(group.size));
   };
 
-  /** The active players with enough games against the other active players. */
-  const rankedOf = (activePlayers: Set<string>): Set<string> => {
+  /** The active players who are ranked before `end`. */
+  const rankedOf = (activePlayers: Set<string>, end: number): Set<string> => {
     const ranked = new Set<string>();
     for (const playerId of activePlayers) {
-      const opponents = gamesAgainst.get(playerId);
-      if (opponents === undefined) continue;
-      let played = 0;
-      for (const [opponentId, count] of opponents) {
-        if (activePlayers.has(opponentId)) played += count;
-      }
-      if (played >= gameLimitForRanked) ranked.add(playerId);
+      const rankedAt = rankings.get(playerId)?.rankedAt;
+      if (rankedAt !== undefined && rankedAt < end) ranked.add(playerId);
     }
     return ranked;
   };
@@ -1451,7 +1462,7 @@ export function pairingCoverage(
       period: getPeriodKey(month, "month"),
       timestamp: month.getTime(),
       all: shareMet(active),
-      ranked: shareMet(rankedOf(active)),
+      ranked: shareMet(rankedOf(active, monthEnd)),
     });
 
     month = advancePeriod(month, "month");
@@ -1461,7 +1472,7 @@ export function pairingCoverage(
   // player who left after that game still has to leave the tiles, so the two
   // values for today read every event that is left.
   readEventsBefore(Number.POSITIVE_INFINITY);
-  return { now: { all: shareMet(active), ranked: shareMet(rankedOf(active)) }, trend };
+  return { now: { all: shareMet(active), ranked: shareMet(rankedOf(active, Number.POSITIVE_INFINITY)) }, trend };
 }
 
 export type RankedMix = {
@@ -1506,28 +1517,27 @@ export type RankMovement = {
  * How much the leaderboard moved since a moment in the past.
  *
  * The rating each player held then is the last `eloAfterGame` they recorded
- * before the cutoff, which the cached leaderboard map already holds. That
+ * while ranked before the cutoff, or the start Elo, which the cached leaderboard map already holds. That
  * avoids projecting a second TennisTable, and it reaches further back than
  * `leaderboardChanges`, whose window is two days.
  */
 export function rankMovement(
   summaries: PlayerSummaryLike[],
   cutoff: number,
-  gameLimitForRanked: number,
+  rankings: RankingStarts,
 ): RankMovement | undefined {
   const before = summaries
-    .map((summary) => {
-      const playedBefore = summary.games.filter((game) => game.time <= cutoff);
-      return {
-        id: summary.id,
-        elo: playedBefore.at(-1)?.eloAfterGame ?? Elo.INITIAL_ELO,
-        ranked: playedBefore.length >= gameLimitForRanked,
-      };
+    .filter((summary) => {
+      const rankedAt = rankings.get(summary.id)?.rankedAt;
+      return rankedAt !== undefined && rankedAt <= cutoff;
     })
-    .filter((player) => player.ranked);
+    .map((summary) => {
+      const rankedBefore = summary.games.filter((game) => game.time <= cutoff && game.ranked);
+      return { id: summary.id, elo: rankedBefore.at(-1)?.eloAfterGame ?? rankings.get(summary.id)!.startElo };
+    });
 
   const now = summaries
-    .filter((summary) => summary.games.length >= gameLimitForRanked)
+    .filter((summary) => rankings.has(summary.id))
     .map((summary) => ({ id: summary.id, elo: summary.elo }));
 
   if (before.length < 2 || now.length < 2) return undefined;
@@ -1565,5 +1575,5 @@ export function rankMovement(
 export type PlayerSummaryLike = {
   id: string;
   elo: number;
-  games: { time: number; eloAfterGame: number }[];
+  games: { time: number; eloAfterGame: number; ranked: boolean }[];
 };

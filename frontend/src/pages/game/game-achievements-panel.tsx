@@ -29,7 +29,7 @@ export const GameAchievements: React.FC<{ achievements: Achievement[] }> = ({ ac
         <table className="w-full text-primary-text border-collapse">
           <tbody className="divide-y divide-primary-text/50">
             {achievements.map((achievement, index) => {
-              const label = getAchievementLabel(achievement.type, context.client.gameLimitForRanked);
+              const label = getAchievementLabel(achievement.type);
               return (
                 <tr
                   key={`${achievement.type}-${achievement.earnedBy}-${index}`}

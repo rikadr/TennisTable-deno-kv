@@ -11,8 +11,16 @@ describe("Hall of Fame podium time", () => {
     data: { playedAt: time, winner, loser },
   });
 
-  // 5-player double round-robin (20 games). Times 100..119. All 5 ranked
-  // (gameLimitForRanked = 5) with final standings A=1, B=2, C=3, D=4, E=5.
+  const ranked = (playerId: string, rankedAt: number, startElo = 1000): EventType => ({
+    time: rankedAt,
+    stream: playerId,
+    type: EventTypeEnum.PLAYER_RANKED,
+    data: { rankedAt, startElo, source: "admin" },
+  });
+
+  // 5-player double round-robin (20 games). Times 100..119. A, B, C and D are
+  // ranked before the games. E is ranked at 113 with a low start Elo, so 5
+  // players are ranked from 113. The final standings are A=1, B=2, C=3, D=4, E=5.
   const fivePlayerSetup = (): EventType[] => {
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
@@ -39,10 +47,11 @@ describe("Hall of Fame podium time", () => {
         events.push(game(`g-${round}-${winner}-${loser}`, t++, winner, loser));
       }
     }
+    events.push(ranked("a", 50), ranked("b", 50), ranked("c", 50), ranked("d", 50), ranked("e", 113, 900));
     return events;
   };
 
-  it("gives no podium time when no player is yet ranked", () => {
+  it("gives no podium time when no player is ranked", () => {
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
       { time: 2, stream: "b", type: EventTypeEnum.PLAYER_CREATED, data: { name: "B" } },
@@ -56,6 +65,20 @@ describe("Hall of Fame podium time", () => {
     expect(a?.rank1Days).toBe(0);
     expect(a?.rank2to3Days).toBe(0);
     expect(a?.rank4to5Days).toBe(0);
+  });
+
+  it("counts a ranking that is earlier than the creation of the player", () => {
+    // The players are created at times 1 to 5, and E is ranked at time 0
+    const setup = fivePlayerSetup().map((event) =>
+      event.type === EventTypeEnum.PLAYER_RANKED && event.stream === "e"
+        ? { ...event, data: { ...event.data, rankedAt: 0 } }
+        : event,
+    );
+    const events = [...setup, game("ping", 119 + 10 * ONE_DAY, "d", "e")];
+
+    const tt = new TennisTable({ events });
+
+    expect(tt.hallOfFame.getScoreForAnyPlayer("a")?.score.podiumTime.rank1Days).toBeGreaterThan(0);
   });
 
   it("scores 1.5 pt per day at #1, 1 pt per day at #2-3 and 0.5 pt per day at #4-5", () => {
@@ -123,11 +146,13 @@ describe("Hall of Fame podium time", () => {
   });
 
   it("does not accumulate podium time until 5 players are ranked", () => {
-    // Only A and B ever play. They cross the rank threshold but the league
-    // has fewer than 5 ranked players, so no podium time is earned.
+    // Only A and B are ranked and play. The league has fewer than 5 ranked
+    // players, so no podium time is earned.
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
       { time: 2, stream: "b", type: EventTypeEnum.PLAYER_CREATED, data: { name: "B" } },
+      ranked("a", 50),
+      ranked("b", 50),
     ];
     for (let i = 0; i < 5; i++) {
       events.push(game(`g${i}`, 100 + i, "a", "b"));
@@ -141,16 +166,19 @@ describe("Hall of Fame podium time", () => {
   });
 
   it("does not credit podium time earned before the 5th player became ranked", () => {
-    // A, B, C, D play a round-robin that ranks all 4 of them. Then a 10-day
-    // gap with no games. E joins late and needs 5 games to become ranked.
-    // Only after E is ranked (i.e. after game 5 of A-vs-E) should the
-    // podium clock start.
+    // A, B, C and D are ranked and play a round-robin. Then a 10-day gap
+    // with no games. E joins late, plays 5 games and is ranked at the time
+    // of the 5th game. The podium clock starts only when E is ranked.
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
       { time: 2, stream: "b", type: EventTypeEnum.PLAYER_CREATED, data: { name: "B" } },
       { time: 3, stream: "c", type: EventTypeEnum.PLAYER_CREATED, data: { name: "C" } },
       { time: 4, stream: "d", type: EventTypeEnum.PLAYER_CREATED, data: { name: "D" } },
       { time: 5, stream: "e", type: EventTypeEnum.PLAYER_CREATED, data: { name: "E" } },
+      ranked("a", 50),
+      ranked("b", 50),
+      ranked("c", 50),
+      ranked("d", 50),
     ];
     const pairs: [string, string][] = [
       ["a", "b"],
@@ -170,10 +198,11 @@ describe("Hall of Fame podium time", () => {
     // so no podium time should accrue.
     const idleGap = 10 * ONE_DAY;
     let tE = t + idleGap;
-    // E plays 5 games against A to become ranked.
+    // E plays 5 games against A and is ranked at the time of the 5th game.
     for (let i = 0; i < 5; i++) {
       events.push(game(`e-${i}`, tE++, "a", "e"));
     }
+    events.push(ranked("e", tE - 1));
     // Ping the clock 10 days after E is ranked.
     events.push(game("ping", tE + 10 * ONE_DAY, "a", "b"));
 

@@ -19,6 +19,8 @@ export const ComparePlayersPage: React.FC = () => {
   const [graphDataToSee, setGraphDataToSee] = useState<Record<string, number>[]>(comparison.graphData);
 
   const { width = 0, height = 0 } = useWindowSize();
+  // A player has values only after the player is ranked, so the first entry can miss a player
+  const lineKeys = [...new Set(graphDataToSee.flatMap((entry) => Object.keys(entry)))].filter((key) => key !== "time");
 
   useEffect(() => {
     setGraphDataToSee(comparison.graphData.slice(Math.max(range - 2, 0)) || []);
@@ -59,37 +61,33 @@ export const ComparePlayersPage: React.FC = () => {
                 animationDuration={0}
                 content={<CustomTooltip />}
               />
-              {graphDataToSee[0] &&
-                Object.keys(graphDataToSee[0]).map((key) => {
-                  if (key === "time") return null;
-                  return (
-                    <Line
-                      key={key + "color"}
-                      type="monotone"
-                      dataKey={key}
-                      stroke={stringToColor(key)}
-                      dot={false}
-                      animationDuration={150}
-                      strokeWidth={3}
-                    />
-                  );
-                })}
-              {graphDataToSee[0] &&
-                Object.keys(graphDataToSee[0]).map((key) => {
-                  if (key === "time") return null;
-                  return (
-                    <Line
-                      key={key + "main"}
-                      type="monotone"
-                      dataKey={key}
-                      stroke={"white"}
-                      dot={false}
-                      animationDuration={150}
-                      strokeWidth={0.5}
-                      opacity={0.5}
-                    />
-                  );
-                })}
+              {lineKeys.map((key) => {
+                return (
+                  <Line
+                    key={key + "color"}
+                    type="monotone"
+                    dataKey={key}
+                    stroke={stringToColor(key)}
+                    dot={false}
+                    animationDuration={150}
+                    strokeWidth={3}
+                  />
+                );
+              })}
+              {lineKeys.map((key) => {
+                return (
+                  <Line
+                    key={key + "main"}
+                    type="monotone"
+                    dataKey={key}
+                    stroke={"white"}
+                    dot={false}
+                    animationDuration={150}
+                    strokeWidth={0.5}
+                    opacity={0.5}
+                  />
+                );
+              })}
               <ReferenceLine
                 y={1000}
                 label={{ value: "1 000", position: "insideBottom", fill: "rgb(var(--color-primary-text))" }}

@@ -1,3 +1,4 @@
+import { rankAtGameCount, rankFromStart } from "../test-utils/ranking-test-utils";
 import { TennisTable } from "../tennis-table";
 import { EventType, EventTypeEnum } from "../event-store/event-types";
 import { choosePersonality, maxIndex, PlayerWrapped, wrappedYearAt } from "../wrapped";
@@ -52,7 +53,7 @@ describe("Wrapped", () => {
       gameEvent("b", "a", new Date(2026, 5, 3, 12)),
       gameEvent("a", "c", new Date(2027, 0, 1, 12)),
     ];
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026);
+    const wrapped = new TennisTable({ events: rankFromStart(events) }).wrapped.getPlayerWrapped("a", 2026);
 
     expect(wrapped.games).toBe(2);
     expect(wrapped.wins).toBe(1);
@@ -69,7 +70,7 @@ describe("Wrapped", () => {
       gameEvent("a", "b", new Date(2025, 5, 1, 12)),
       gameEvent("a", "b", new Date(2026, 5, 1, 12)),
     ];
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     const wrapped = tt.wrapped.getPlayerWrapped("a", 2026);
     const summary = tt.leaderboard.getPlayerSummary("a");
 
@@ -93,7 +94,7 @@ describe("Wrapped", () => {
       gameEvent("a", "c", day(6)),
       gameEvent("a", "c", day(7)),
     ];
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026);
+    const wrapped = new TennisTable({ events: rankFromStart(events) }).wrapped.getPlayerWrapped("a", 2026);
 
     expect(wrapped.topOpponents.map((o) => o.playerId)).toEqual(["b", "c"]);
     expect(wrapped.nemesis).toEqual({ playerId: "b", games: 4, wins: 1, losses: 3 });
@@ -110,7 +111,7 @@ describe("Wrapped", () => {
       [day(2).getTime(), 0.2],
       [day(3).getTime(), 0.6],
     ]);
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, {
+    const wrapped = new TennisTable({ events: rankFromStart(events) }).wrapped.getPlayerWrapped("a", 2026, {
       winChances,
       hallOfFame: undefined,
     });
@@ -124,7 +125,7 @@ describe("Wrapped", () => {
   it("shows no upset when every win had a win chance of 50% or more", () => {
     const events = [...players, gameEvent("a", "b", new Date(2026, 2, 1, 12))];
     const winChances = new Map([[new Date(2026, 2, 1, 12).getTime(), 0.7]]);
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, {
+    const wrapped = new TennisTable({ events: rankFromStart(events) }).wrapped.getPlayerWrapped("a", 2026, {
       winChances,
       hallOfFame: undefined,
     });
@@ -151,7 +152,7 @@ describe("Wrapped", () => {
 
     it("predicts a low win chance for a win against a stronger player", () => {
       const events = [...leagueEvents(), gameEvent("a", "b", at(2, 1))];
-      const tt = new TennisTable({ events });
+      const tt = new TennisTable({ events: rankFromStart(events) });
       const winChances = tt.wrapped.computeWinChances("a", 2026);
 
       expect(winChances.get(at(2, 1).getTime())).toBeLessThan(0.35);
@@ -159,9 +160,11 @@ describe("Wrapped", () => {
 
     it("uses only the games before the game", () => {
       const events = [...leagueEvents(), gameEvent("a", "b", at(2, 1))];
-      const winChanceAlone = new TennisTable({ events }).wrapped.computeWinChances("a", 2026).get(at(2, 1).getTime());
+      const winChanceAlone = new TennisTable({ events: rankFromStart(events) }).wrapped
+        .computeWinChances("a", 2026)
+        .get(at(2, 1).getTime());
       for (let d = 2; d <= 20; d++) events.push(gameEvent("a", "b", at(2, d)));
-      const winChanceWithLater = new TennisTable({ events }).wrapped
+      const winChanceWithLater = new TennisTable({ events: rankFromStart(events) }).wrapped
         .computeWinChances("a", 2026)
         .get(at(2, 1).getTime());
 
@@ -175,14 +178,14 @@ describe("Wrapped", () => {
       for (let d = 1; d <= 3; d++) events.push(gameEvent("c", "d", at(1, d)));
       for (let d = 4; d <= 6; d++) events.push(gameEvent("d", "a", at(1, d)));
       events.push(gameEvent("a", "d", at(1, 10)));
-      const winChances = new TennisTable({ events }).wrapped.computeWinChances("a", 2026);
+      const winChances = new TennisTable({ events: rankFromStart(events) }).wrapped.computeWinChances("a", 2026);
 
       // Dave has 6 games before the win of Alice
       expect(winChances.has(at(1, 10).getTime())).toBe(true);
 
       const fewer = [...leagueEvents(), gameEvent("c", "d", at(1, 1)), gameEvent("d", "a", at(1, 4))];
       fewer.push(gameEvent("a", "d", at(1, 10)));
-      expect(new TennisTable({ events: fewer }).wrapped.computeWinChances("a", 2026).size).toBe(0);
+      expect(new TennisTable({ events: rankFromStart(fewer) }).wrapped.computeWinChances("a", 2026).size).toBe(0);
     });
 
     it("leaves out a win when the prediction has a confidence below 10%", () => {
@@ -193,8 +196,8 @@ describe("Wrapped", () => {
         events.push(gameEvent("b", "d", at(0, d + 10)));
       }
       events.push(gameEvent("a", "b", at(1, 1)));
-      const tt = new TennisTable({ events });
-      const before = new TennisTable({ events: events.slice(0, -1) });
+      const tt = new TennisTable({ events: rankFromStart(events) });
+      const before = new TennisTable({ events: rankFromStart(events.slice(0, -1)) });
       const fraction = before.predictions.getPredictedFraction("a", "b");
 
       expect(fraction === undefined || fraction.confidence < 0.1).toBe(true);
@@ -210,7 +213,7 @@ describe("Wrapped", () => {
       [day(2).getTime(), 0.8],
       [day(3).getTime(), 0.4],
     ]);
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026, {
+    const wrapped = new TennisTable({ events: rankFromStart(events) }).wrapped.getPlayerWrapped("a", 2026, {
       winChances,
       hallOfFame: undefined,
     });
@@ -228,19 +231,19 @@ describe("Wrapped", () => {
       gameEvent("a", "b", new Date(2026, 5, 1, 12)),
       gameEvent("c", "a", new Date(2026, 6, 1, 12)),
     ];
-    const wrapped = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026);
+    const wrapped = new TennisTable({ events: rankFromStart(events) }).wrapped.getPlayerWrapped("a", 2026);
 
     expect(wrapped.newOpponents).toEqual([{ playerId: "c", firstPlayedAt: new Date(2026, 6, 1, 12).getTime() }]);
   });
 
   describe("rank", () => {
-    // The guest client ranks a player after 5 games
+    // Each player is ranked at the player's game 5
     it("finds when the player became ranked, and the rank at the end of each day", () => {
       const day = (d: number) => new Date(2026, 2, d, 12);
       const events = [...players];
       for (let d = 1; d <= 5; d++) events.push(gameEvent("b", "c", new Date(2025, 2, d, 12)));
       for (let d = 1; d <= 6; d++) events.push(gameEvent("a", "b", day(d)));
-      const rank = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026).rank;
+      const rank = new TennisTable({ events: rankAtGameCount(events, 5) }).wrapped.getPlayerWrapped("a", 2026).rank;
 
       expect(rank.start).toBeUndefined();
       expect(rank.becameRankedAt).toBe(day(5).getTime());
@@ -252,9 +255,10 @@ describe("Wrapped", () => {
 
     it("takes the rank on 1 January from the games before the year", () => {
       const events = [...players];
-      for (let d = 1; d <= 5; d++) events.push(gameEvent("b", "a", new Date(2025, 2, d, 12)));
+      // The games 6 to 10 move points, so Bob is above Alice on 1 January
+      for (let d = 1; d <= 10; d++) events.push(gameEvent("b", "a", new Date(2025, 2, d, 12)));
       events.push(gameEvent("a", "b", new Date(2026, 2, 1, 12)));
-      const rank = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026).rank;
+      const rank = new TennisTable({ events: rankAtGameCount(events, 5) }).wrapped.getPlayerWrapped("a", 2026).rank;
 
       expect(rank.start).toBe(2);
       expect(rank.becameRankedAt).toBeUndefined();
@@ -269,7 +273,7 @@ describe("Wrapped", () => {
       events.push(gameEvent(d % 2 ? "a" : "c", d % 2 ? "c" : "a", new Date(2026, 2, d, 12)));
       events.push(gameEvent("b", "d", new Date(2026, 3, d, 19)));
     }
-    const twin = new TennisTable({ events }).wrapped.getPlayerWrapped("a", 2026).twin;
+    const twin = new TennisTable({ events: rankFromStart(events) }).wrapped.getPlayerWrapped("a", 2026).twin;
 
     expect(twin?.twin.playerId).toBe("c");
     expect(twin?.you.games).toBe(12);
@@ -283,7 +287,7 @@ describe("Wrapped", () => {
       events.push(gameEvent("a", "b", new Date(2026, 2, d, 9)));
       events.push(gameEvent(d % 3 ? "b" : "a", d % 3 ? "c" : "c", new Date(2026, 2, d, 15)));
     }
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     const wrapped = tt.wrapped.getPlayerWrapped("a", 2026);
     const holders = (type: string) =>
       [...tt.achievements.achievementMap.values()].filter((list) => list.some((x) => x.type === type)).length;
@@ -297,7 +301,11 @@ describe("Wrapped", () => {
   it("calculates the Hall of Fame score on 1 January and at the end of the year", () => {
     const events = [...players];
     for (let d = 1; d <= 6; d++) events.push(gameEvent("a", "b", new Date(2026, 2, d, 12)));
-    const hallOfFame = new TennisTable({ events }).wrapped.computeHallOfFame("a", 2026, new Date(2027, 0, 5).getTime());
+    const hallOfFame = new TennisTable({ events: rankFromStart(events) }).wrapped.computeHallOfFame(
+      "a",
+      2026,
+      new Date(2027, 0, 5).getTime(),
+    );
 
     expect(hallOfFame?.start).toBe(0);
     expect(hallOfFame?.end).toBeGreaterThan(0);
@@ -315,7 +323,7 @@ describe("Wrapped", () => {
         { gameWinner: 11, gameLoser: 9 },
       ]),
     );
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     const alice = tt.wrapped.getPlayerWrapped("a", 2026);
     const bob = tt.wrapped.getPlayerWrapped("b", 2026);
 
@@ -326,7 +334,7 @@ describe("Wrapped", () => {
   it("ranks the player by games played in the year", () => {
     const day = (d: number) => new Date(2026, 2, d, 12);
     const events = [...players, gameEvent("a", "b", day(1)), gameEvent("a", "b", day(2)), gameEvent("a", "c", day(3))];
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
 
     expect(tt.wrapped.getPlayerWrapped("a", 2026).gamesRank).toBe(1);
     expect(tt.wrapped.getPlayerWrapped("a", 2026).playedMoreThan).toBe(1);
@@ -336,7 +344,7 @@ describe("Wrapped", () => {
 
   it("knows if a player has a Wrapped for a year", () => {
     const events = [...players, gameEvent("a", "b", new Date(2026, 2, 1, 12))];
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
 
     expect(tt.wrapped.hasWrapped("a", 2026)).toBe(true);
     expect(tt.wrapped.hasWrapped("c", 2026)).toBe(false);
@@ -344,7 +352,7 @@ describe("Wrapped", () => {
   });
 
   it("gives an empty Wrapped to a player without games in the year", () => {
-    const wrapped = new TennisTable({ events: players }).wrapped.getPlayerWrapped("a", 2026);
+    const wrapped = new TennisTable({ events: rankFromStart(players) }).wrapped.getPlayerWrapped("a", 2026);
     expect(wrapped.games).toBe(0);
     expect(wrapped.biggestUpset).toBeUndefined();
     expect(wrapped.personality.id).toBe("all-rounder");
@@ -352,10 +360,9 @@ describe("Wrapped", () => {
 });
 
 describe("choosePersonality", () => {
-  const base: Omit<PlayerWrapped, "personality"> = new TennisTable({ events: players }).wrapped.getPlayerWrapped(
-    "a",
-    2026,
-  );
+  const base: Omit<PlayerWrapped, "personality"> = new TennisTable({
+    events: rankFromStart(players),
+  }).wrapped.getPlayerWrapped("a", 2026);
 
   it("chooses The Machine for a high win rate", () => {
     expect(choosePersonality({ ...base, games: 30, wins: 25, winRate: 25 / 30 }).id).toBe("machine");

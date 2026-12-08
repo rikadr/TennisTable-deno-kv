@@ -59,7 +59,7 @@ function axisTick(time: number, spansYears: boolean): string {
   });
 }
 
-function summarize(curve: WhrPlayerCurve, active: boolean, gameLimitForRanked: number): PlayerSummary {
+function summarize(curve: WhrPlayerCurve, active: boolean, ranked: boolean): PlayerSummary {
   const last = curve.points[curve.points.length - 1];
   return {
     playerId: curve.playerId,
@@ -67,7 +67,7 @@ function summarize(curve: WhrPlayerCurve, active: boolean, gameLimitForRanked: n
     uncertainty: last.uncertainty,
     lastPlayed: last.time,
     active,
-    ranked: curve.totalGames >= gameLimitForRanked,
+    ranked,
   };
 }
 
@@ -88,7 +88,7 @@ export const SkillRatingPage: React.FC = () => {
         summarize(
           curve,
           context.eventStore.playersProjector.getPlayer(curve.playerId)?.active === true,
-          context.client.gameLimitForRanked,
+          context.ranking.isRanked(curve.playerId),
         ),
       )
       .sort((a, b) => b.rating - a.rating);

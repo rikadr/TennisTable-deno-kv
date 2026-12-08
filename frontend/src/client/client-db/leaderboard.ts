@@ -32,8 +32,10 @@ export class Leaderboard {
     const leaderboardMap = this.getCachedLeaderboardMap();
     const isActive = (playerId: string) => this.parent.eventStore.playersProjector.getPlayer(playerId)?.active === true;
 
+    const isRanked = (playerId: string) => this.parent.ranking.isRanked(playerId);
+
     const rankedPlayers: LeaderboardDTO["rankedPlayers"] = Array.from(leaderboardMap.values())
-      .filter((player) => player.games.length >= this.parent.client.gameLimitForRanked)
+      .filter((player) => isRanked(player.id))
       .filter((player) => isActive(player.id))
       .sort((a, b) => b.elo - a.elo)
       .map((player, index) => ({
@@ -41,10 +43,11 @@ export class Leaderboard {
         rank: index + 1,
       }));
 
+    // An unranked player has no Elo, so the players with the most games come first
     const unrankedPlayers: LeaderboardDTO["unrankedPlayers"] = Array.from(leaderboardMap.values())
-      .filter((player) => player.games.length < this.parent.client.gameLimitForRanked)
+      .filter((player) => !isRanked(player.id))
       .filter((player) => isActive(player.id))
-      .sort((a, b) => b.elo - a.elo);
+      .sort((a, b) => b.games.length - a.games.length);
 
     return {
       rankedPlayers,
@@ -105,15 +108,13 @@ export class Leaderboard {
     streaks.currentWin = winStreak;
     streaks.currentLose = loseStreak;
 
-    const playerIsRanked = player.games.length >= this.parent.client.gameLimitForRanked;
+    const playerIsRanked = this.parent.ranking.isRanked(id);
 
     const isActive = (playerId: string) => this.parent.eventStore.playersProjector.getPlayer(playerId)?.active === true;
     const playersWithHigherElo = Array.from(leaderboardMap.values()).reduce(
       (acc, otherPlayer) =>
         (acc +=
-          otherPlayer.games.length >= this.parent.client.gameLimitForRanked &&
-          otherPlayer.elo > player.elo &&
-          isActive(otherPlayer.id)
+          this.parent.ranking.isRanked(otherPlayer.id) && otherPlayer.elo > player.elo && isActive(otherPlayer.id)
             ? 1
             : 0),
       0,
@@ -142,7 +143,7 @@ export class Leaderboard {
 
     return {
       ...player,
-      isRanked: player.games.length >= this.parent.client.gameLimitForRanked,
+      isRanked: playerIsRanked,
       rank: playerIsRanked ? playersWithHigherElo + 1 : undefined,
       streaks,
       pointsDistrubution,
@@ -170,25 +171,15 @@ export class Leaderboard {
       };
     }
 
+    // A player has a value in the graph only while ranked
     const graphEntry: Record<string, number> = {};
-    players.forEach((player) => (graphEntry[player] = Elo.INITIAL_ELO));
-    graphData.push({ ...graphEntry });
-
-    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, (map, game) => {
+    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, this.parent.ranking.starts, (map, game) => {
       if (players.includes(game.winner) || players.includes(game.loser)) {
-        if (players.includes(game.winner)) {
-          const newElo = map.get(game.winner);
-          if (newElo) {
-            graphEntry[game.winner] = newElo.elo;
-          }
+        for (const playerId of [game.winner, game.loser]) {
+          const player = map.get(playerId);
+          if (players.includes(playerId) && player?.ranked) graphEntry[playerId] = player.elo;
         }
-        if (players.includes(game.loser)) {
-          const newElo = map.get(game.loser);
-          if (newElo) {
-            graphEntry[game.loser] = newElo.elo;
-          }
-        }
-        graphData.push({ ...graphEntry, time: game.playedAt });
+        if (Object.keys(graphEntry).length > 0) graphData.push({ ...graphEntry, time: game.playedAt });
       }
     });
 
@@ -221,35 +212,47 @@ export class Leaderboard {
       return leaderboardMap.get(id)!;
     };
 
-    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, (map, game, pointsWon) => {
-      const winner = getPlayer(game.winner);
-      const loser = getPlayer(game.loser);
-      const winnersNewElo = map.get(game.winner)!.elo;
-      const losersNewElo = map.get(game.loser)!.elo;
+    const finalElo = Elo.eloCalculator(
+      this.parent.games,
+      this.parent.allPlayers,
+      this.parent.ranking.starts,
+      (map, game, pointsWon) => {
+        const winner = getPlayer(game.winner);
+        const loser = getPlayer(game.loser);
+        const winnersNewElo = map.get(game.winner)!.elo;
+        const losersNewElo = map.get(game.loser)!.elo;
 
-      winner.games.push({
-        time: game.playedAt,
-        result: "win",
-        oponent: loser.id,
-        eloAfterGame: winnersNewElo,
-        pointsDiff: pointsWon,
-        score: game.score,
-      });
-      loser.games.push({
-        time: game.playedAt,
-        result: "loss",
-        oponent: winner.id,
-        eloAfterGame: losersNewElo,
-        pointsDiff: -pointsWon,
-        score: game.score,
-      });
+        winner.games.push({
+          time: game.playedAt,
+          result: "win",
+          oponent: loser.id,
+          eloAfterGame: winnersNewElo,
+          ranked: map.get(game.winner)!.ranked,
+          pointsDiff: pointsWon,
+          score: game.score,
+        });
+        loser.games.push({
+          time: game.playedAt,
+          result: "loss",
+          oponent: winner.id,
+          eloAfterGame: losersNewElo,
+          ranked: map.get(game.loser)!.ranked,
+          pointsDiff: -pointsWon,
+          score: game.score,
+        });
 
-      winner.wins++;
-      loser.loss++;
+        winner.wins++;
+        loser.loss++;
 
-      winner.elo = winnersNewElo;
-      loser.elo = losersNewElo;
-    });
+        winner.elo = winnersNewElo;
+        loser.elo = losersNewElo;
+      },
+    );
+
+    // A player can become ranked after the last game of the player, or with no games
+    for (const [id, { ranked, elo }] of finalElo) {
+      if (ranked) getPlayer(id).elo = elo;
+    }
 
     return leaderboardMap;
   }

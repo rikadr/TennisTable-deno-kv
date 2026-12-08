@@ -560,7 +560,7 @@ const AchievementsSlide: React.FC<{ context: TennisTable; wrapped: PlayerWrapped
       </Rise>
       <div className="mt-8 grid grid-cols-4 gap-3">
         {achievements.types.slice(0, 8).map(({ type, count }, i) => {
-          const label = getAchievementLabel(type, context.client.gameLimitForRanked);
+          const label = getAchievementLabel(type);
           return (
             <div
               key={type}
@@ -577,14 +577,10 @@ const AchievementsSlide: React.FC<{ context: TennisTable; wrapped: PlayerWrapped
       </div>
       {achievements.rarest && (
         <Rise delay={2_000} className="mt-6 rounded-2xl ring-2 ring-current p-3 flex items-center gap-3">
-          <span className="text-4xl">
-            {getAchievementLabel(achievements.rarest.type, context.client.gameLimitForRanked).icon}
-          </span>
+          <span className="text-4xl">{getAchievementLabel(achievements.rarest.type).icon}</span>
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-widest opacity-80">🦄 Your rarest achievement</p>
-            <p className="text-lg font-black">
-              {getAchievementLabel(achievements.rarest.type, context.client.gameLimitForRanked).title}
-            </p>
+            <p className="text-lg font-black">{getAchievementLabel(achievements.rarest.type).title}</p>
             <p className="text-sm">
               {achievements.rarest.holders <= 1
                 ? "Only you have it."
@@ -700,8 +696,7 @@ const RankSlide: React.FC<{ context: TennisTable; wrapped: PlayerWrapped }> = ({
           <Rise delay={100} className="mb-6">
             <p className="text-3xl font-black">🎉 You became ranked!</p>
             <p className="text-lg">
-              On {shortDate(rank.becameRankedAt)} you played game number {context.client.gameLimitForRanked} and joined
-              the leaderboard.
+              On {shortDate(rank.becameRankedAt)} you met the ranking rules and joined the leaderboard.
             </p>
           </Rise>
         </>

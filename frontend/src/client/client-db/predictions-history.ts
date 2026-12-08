@@ -92,8 +92,7 @@ export class PredictionsHistory {
       let rankedCount = 0;
       let totalConfidenceSum = 0;
       const totalWinChanceSum = Object.entries(oponentsOutput).reduce((sum, [oponentId, fraction]) => {
-        const totalGames = predictions.getPlayerTotalGames(oponentId);
-        if (totalGames < this.parent.client.gameLimitForRanked) return sum;
+        if (!predictions.isRanked(oponentId)) return sum;
         rankedCount++;
         totalConfidenceSum += fraction.confidence;
         return sum + fraction.winChance;

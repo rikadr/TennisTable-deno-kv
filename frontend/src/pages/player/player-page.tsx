@@ -1,3 +1,4 @@
+import { RankingProgress } from "./ranking-progress";
 import { classNames } from "../../common/class-names";
 import { fmtNum } from "../../common/number-utils";
 import { Shimmer } from "../../common/shimmer";
@@ -113,14 +114,9 @@ export const PlayerPage: React.FC = () => {
                       🏆 Overall Rank {fmtNum(summary.rank)} of {fmtNum(leaderboard.rankedPlayers.length)}
                     </div>
                   ) : (
-                    <div>
+                    <div className="space-y-1">
                       <p>Not yet ranked overall.</p>
-                      <p>
-                        <span className="font-bold">
-                          {fmtNum(summary.games.length)} of {fmtNum(context.client.gameLimitForRanked)}
-                        </span>{" "}
-                        required games played.
-                      </p>
+                      <RankingProgress playerId={playerId ?? ""} />
                     </div>
                   ))}
                 {playerSeasonRank && (
@@ -138,9 +134,11 @@ export const PlayerPage: React.FC = () => {
                 </Link>
               )}
             </div>
-            <p className="text-2xl md:text-3xl font-bold">
-              {fmtNum(summary.elo)} <span className="text-base font-light">points</span>
-            </p>
+            {summary.isRanked && (
+              <p className="text-2xl md:text-3xl font-bold">
+                {fmtNum(summary.elo)} <span className="text-base font-light">points</span>
+              </p>
+            )}
           </div>
         </div>
       </div>

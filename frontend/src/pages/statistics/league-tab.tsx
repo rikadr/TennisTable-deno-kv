@@ -41,10 +41,7 @@ export const LeagueTab: React.FC = () => {
   const activeIds = useMemo(() => new Set(context.players.map((player) => player.id)), [context]);
 
   const ratings = useMemo(() => ratingDistribution(rankedPlayers.map((player) => player.elo)), [rankedPlayers]);
-  const coverage = useMemo(
-    () => pairingCoverage(context.games, context.events, context.client.gameLimitForRanked),
-    [context],
-  );
+  const coverage = useMemo(() => pairingCoverage(context.games, context.events, context.ranking.starts), [context]);
   const mix = useMemo(() => rankedMix(context.games, rankedIds), [context, rankedIds]);
   const movement = useMemo(() => {
     // The cached map holds every player ever created. The leaderboard this tile
@@ -53,7 +50,7 @@ export const LeagueTab: React.FC = () => {
     const summaries = Array.from(context.leaderboard.getCachedLeaderboardMap().values()).filter((summary) =>
       activeIds.has(summary.id),
     );
-    return rankMovement(summaries, Date.now() - MOVEMENT_WINDOW_DAYS * DAY_MS, context.client.gameLimitForRanked);
+    return rankMovement(summaries, Date.now() - MOVEMENT_WINDOW_DAYS * DAY_MS, context.ranking.starts);
   }, [context, activeIds]);
 
   return (

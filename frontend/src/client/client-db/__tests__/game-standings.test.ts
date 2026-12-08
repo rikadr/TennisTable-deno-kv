@@ -1,3 +1,4 @@
+import { rankAtGameCount, rankFromStart } from "../test-utils/ranking-test-utils";
 import { Elo } from "../elo";
 import { EventType, EventTypeEnum } from "../event-store/event-types";
 import { eventsUpTo } from "../event-store/events-up-to";
@@ -49,15 +50,14 @@ const events: EventType[] = [
 // all three of them.
 function stateAt(time: number): TennisTable {
   return new TennisTable({
-    events: eventsUpTo(events, time),
+    events: rankFromStart(eventsUpTo(events, time)),
     referenceTime: time,
-    gameLimitForRankedOverride: 1,
   });
 }
 
 const preState = stateAt(testedGameTime - 1);
 const postState = stateAt(testedGameTime + 1);
-const liveState = new TennisTable({ events, gameLimitForRankedOverride: 1 });
+const liveState = new TennisTable({ events: rankFromStart(events) });
 
 describe("seasonOfGame", () => {
   it("returns the season that the game counts towards, and its number", () => {
@@ -66,14 +66,14 @@ describe("seasonOfGame", () => {
 
   it("numbers the seasons in the order they are played", () => {
     const twoSeasons = new TennisTable({
-      events: [...events, game("g4", season2.start + HOUR, "a", "b")],
+      events: rankFromStart([...events, game("g4", season2.start + HOUR, "a", "b")]),
     });
     expect(seasonOfGame(twoSeasons, season2.start + HOUR)).toEqual({ start: season2.start, number: 2 });
   });
 
   it("returns no season for a game in the break between two seasons", () => {
     const breakTime = season1.end + HOUR;
-    const withBreakGame = new TennisTable({ events: [...events, game("g4", breakTime, "a", "b")] });
+    const withBreakGame = new TennisTable({ events: rankFromStart([...events, game("g4", breakTime, "a", "b")]) });
     expect(seasonOfGame(withBreakGame, breakTime)).toBeUndefined();
   });
 });
@@ -87,13 +87,12 @@ describe("playerStandingsAt", () => {
     expect(playerStandingsAt(postState, "a", season1.start).leaderboardRank).toBe(2);
   });
 
-  it("has no place for a player who is not ranked, but keeps the Elo", () => {
-    const unrankedState = new TennisTable({ events, gameLimitForRankedOverride: 10 });
+  it("has no place and no Elo for a player who is not ranked", () => {
+    // No PLAYER_RANKED events, so nobody is ranked
+    const unrankedState = new TennisTable({ events });
     const standings = playerStandingsAt(unrankedState, "a", season1.start);
     expect(standings.leaderboardRank).toBeUndefined();
-    // The player has played games, so the Elo has moved off the initial one.
-    expect(standings.leaderboardScore).toBeDefined();
-    expect(standings.leaderboardScore).not.toBe(Elo.INITIAL_ELO);
+    expect(standings.leaderboardScore).toBeUndefined();
   });
 
   it("reads the Elo, which the winner gains and the loser loses", () => {
@@ -108,7 +107,7 @@ describe("playerStandingsAt", () => {
 
   it("starts a player with no game yet at the initial Elo", () => {
     const beforeAnyGame = new TennisTable({
-      events: eventsUpTo(events, season1.start),
+      events: rankFromStart(eventsUpTo(events, season1.start)),
       referenceTime: season1.start,
     });
     expect(playerStandingsAt(beforeAnyGame, "a", season1.start).leaderboardScore).toBe(Elo.INITIAL_ELO);
@@ -201,16 +200,17 @@ describe("hallOfFameChangeAroundGame", () => {
 });
 
 describe("expectedScoreChangeAroundGame", () => {
-  // Enough games for 2 ranked players at the default limit. D plays 1 game,
-  // which is the game under test, and stays unranked.
-  const pairEvents: EventType[] = [player("a", 1), player("b", 2), player("d", 3)];
+  // A and B become ranked at their game 5. D plays 1 game, which is the game
+  // under test, and stays unranked.
+  const pairGames: EventType[] = [player("a", 1), player("b", 2), player("d", 3)];
   for (let i = 0; i < 12; i++) {
     const time = season1.start + (i + 1) * HOUR;
-    pairEvents.push(i % 3 === 0 ? game(`p${i}`, time, "b", "a") : game(`p${i}`, time, "a", "b"));
+    pairGames.push(i % 3 === 0 ? game(`p${i}`, time, "b", "a") : game(`p${i}`, time, "a", "b"));
   }
   const lastPairGame = season1.start + 12 * HOUR;
   const unrankedGame = season1.start + 13 * HOUR;
-  pairEvents.push(game("u1", unrankedGame, "a", "d"));
+  pairGames.push(game("u1", unrankedGame, "a", "d"));
+  const pairEvents = rankAtGameCount(pairGames, 5);
 
   it("scores every given player before and after the game, in the given order", () => {
     const changes = expectedScoreChangeAroundGame(statesAroundGame(pairEvents, lastPairGame), ["b", "a"]);
@@ -314,7 +314,7 @@ describe("eventsUpTo with scores stored later", () => {
 
   it("uses the last score when the score was changed later", () => {
     const events = [...base, score("g1", playedAt + 1, 2, 0), score("g1", playedAt + 60_000, 3, 1)];
-    const state = new TennisTable({ events: eventsUpTo(events, playedAt + 1) });
+    const state = new TennisTable({ events: rankFromStart(eventsUpTo(events, playedAt + 1)) });
     expect(scoreIn(state)).toEqual({ gameWinner: 3, gameLoser: 1 });
   });
 

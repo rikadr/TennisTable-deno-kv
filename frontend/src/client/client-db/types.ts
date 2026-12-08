@@ -10,7 +10,10 @@ export type PlayerSummary = {
     time: number;
     result?: "win" | "loss";
     oponent?: string;
+    /** INITIAL_ELO with no meaning while `ranked` is false */
     eloAfterGame: number;
+    /** True when the player is ranked at the game. A game moves points only when both players are ranked */
+    ranked: boolean;
     pointsDiff: number;
     score?: GameScore["data"];
   }[];

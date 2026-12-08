@@ -186,18 +186,21 @@ export const GamesTab: React.FC<{ range: TimeRange; setRange: (range: TimeRange)
     // `allPlayers`, like every other rating walk of the app: a deactivated
     // player still played their games, and leaving them out would move the
     // rating of everyone who ever met them.
-    () => gameLevelStats(context.games, context.allPlayers, context.client.gameLimitForRanked, cutoff),
+    () => gameLevelStats(context.games, context.allPlayers, context.ranking.starts, cutoff),
     [context, cutoff],
   );
   const pace = useMemo(() => leaguePace(gamesInRange, cutoff, Date.now()), [gamesInRange, cutoff]);
   const setLevel = useMemo(() => setLevelStats(gamesInRange), [gamesInRange]);
   const pointLevel = useMemo(() => pointLevelStats(gamesInRange), [gamesInRange]);
   const trackedLevel = useMemo(() => trackedLevelStats(gamesInRange), [gamesInRange]);
-  const closeGamesInRange = useMemo(() => closeMatchups(context.games, context.allPlayers, cutoff), [context, cutoff]);
+  const closeGamesInRange = useMemo(
+    () => closeMatchups(context.games, context.allPlayers, context.ranking.starts, cutoff),
+    [context, cutoff],
+  );
   const tableSides = useMemo(() => tableSideStats(gamesInRange, closeGamesInRange), [gamesInRange, closeGamesInRange]);
   const sideSwingHours = useMemo(() => sideSwingByHour(closeGamesInRange), [closeGamesInRange]);
   const tableSidesRating = useMemo(
-    () => tableSidesByRating(context.games, context.allPlayers, cutoff),
+    () => tableSidesByRating(context.games, context.allPlayers, context.ranking.starts, cutoff),
     [context, cutoff],
   );
 
@@ -272,9 +275,7 @@ export const GamesTab: React.FC<{ range: TimeRange; setRange: (range: TimeRange)
 
           <ContentCard
             title="Ranked and unranked"
-            description={`A player is ranked once they have played ${context.client.gameLimitForRanked} games, so from game number ${
-              context.client.gameLimitForRanked + 1
-            }. This counts each player as they stood before the game.`}
+            description="A player is ranked from the game after the player meets the ranking rules. This counts each player as they stood before the game. Only a game between two ranked players moves points."
           >
             {gameLevel === undefined ? (
               <NotEnoughGames />

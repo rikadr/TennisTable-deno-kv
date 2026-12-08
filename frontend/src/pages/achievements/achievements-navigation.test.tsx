@@ -1,3 +1,4 @@
+import { rankFromStart } from "../../client/client-db/test-utils/ranking-test-utils";
 import "@testing-library/jest-dom";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -138,7 +139,7 @@ function buildDonutEvents(): EventType[] {
 }
 
 function renderPage(url: string, element: React.ReactElement, extraEvents: EventType[] = []) {
-  const context = new TennisTable({ events: [...buildEvents(), ...extraEvents], gameLimitForRankedOverride: 3 });
+  const context = new TennisTable({ events: rankFromStart([...buildEvents(), ...extraEvents]) });
   return render(
     // The profile pictures need the ImageKit endpoint of the app.
     <MemoryRouter initialEntries={[url]}>
@@ -449,7 +450,7 @@ describe("a player's achievements from a link", () => {
   });
 
   it("marks an earned achievement that the link names, scrolls to it and keeps the list", async () => {
-    const league = new TennisTable({ events: buildEvents(), gameLimitForRankedOverride: 3 });
+    const league = new TennisTable({ events: rankFromStart(buildEvents()) });
     league.achievements.calculateAchievements();
     const earned = league.achievements.getAchievements("alice")[0];
     const key = playerEarnedAchievementKey(earned.type, earned.earnedAt);

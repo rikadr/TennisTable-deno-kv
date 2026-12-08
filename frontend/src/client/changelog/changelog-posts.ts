@@ -42,6 +42,33 @@ const list = (...items: string[]): ChangelogBlock => ({ kind: "list", items });
  */
 export const CHANGELOG_POSTS: ChangelogPost[] = [
   {
+    slug: "ranking-rules-and-start-elo",
+    title: "Ranking rules and a start Elo from the expected score",
+    date: "2026-12-08",
+    tags: ["feature-update", "technical"],
+    summary:
+      "A new player becomes ranked when the player meets the ranking rules. The player then starts at the expected score, not at 1000.",
+    body: [
+      text(
+        "An admin sets the ranking rules. A player becomes ranked at the first game where the player meets all 3 rules:",
+      ),
+      list(
+        "A minimum number of different opponents.",
+        "A minimum number of games.",
+        "A minimum number of games with all points recorded.",
+      ),
+      text(
+        "The player page and the unranked players on the dashboard show the progress toward each rule. No player is ranked until 5 players meet the rules.",
+      ),
+      text(
+        "When a player becomes ranked, the app calculates the expected score from the games up to that time. The player starts with that score. A game moves points only when both players are ranked. So the games before a player is ranked change no score, and the total of all points stays the sum of the start scores.",
+      ),
+      text(
+        "The scores, the ranks and the score history change for all players, also back in time. Before, every player started at 1000. A new player who was weaker or stronger than 1000 moved points to or from the ranked players for many games. The new scores are more correct.",
+      ),
+    ],
+  },
+  {
     slug: "wrapped-2026",
     title: "Wrapped 2026: a summary of your year",
     date: "2026-12-07",

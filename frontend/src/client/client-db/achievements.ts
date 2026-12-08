@@ -486,7 +486,7 @@ export class Achievements {
   // one game). Used for Shootout progression.
   bestShootout: Map<string, number> = new Map();
   // Lowest Elo each player has held while ranked, starting from the
-  // moment they first crossed gameLimitForRanked games. Used for the
+  // start Elo at the moment they became ranked. Used for the
   // Climber achievement and progression. `time` is when that low was
   // set — needed so the awarded achievement can report the "from" date.
   climberAllTimeLow: Map<string, { elo: number; time: number }> = new Map();
@@ -760,11 +760,11 @@ export class Achievements {
         winsAgainst: Map<string, number>; // Wins against each opponent, for Even Steven
         evenStevenEarned: boolean;
         hatTrickWins: { playedAt: number }[]; // Track recent wins for hat-trick
-        gamesPlayed: number; // Total games played, used for the "ranked" achievement
+        gamesPlayed: number; // Total games played
       }
     >();
 
-    const gameLimitForRanked = this.parent.client.gameLimitForRanked;
+    const rankedAwarded = new Set<string>();
 
     // Arch Rivals state per pair of players, keyed on both ids in sorted order.
     const archRivalsPairs = new Map<string, ArchRivalsPairState>();
@@ -914,31 +914,19 @@ export class Achievements {
         loser.lostFirstGame = true;
       }
 
-      // Check for "Ranked" achievement: awarded on the game that pushes a
-      // player up to gameLimitForRanked total games — i.e. the game that
-      // makes them appear on the leaderboard. Earnable once.
-      if (winner.gamesPlayed === gameLimitForRanked) {
+      // Check for "Ranked" achievement: awarded on the first game of the
+      // player at or after the time the player becomes ranked. For an auto
+      // ranking, that is the game where the player meets the rules. Earnable once.
+      for (const [playerId, opponent] of [
+        [game.winner, game.loser],
+        [game.loser, game.winner],
+      ]) {
+        const rankedAt = this.parent.ranking.rankedAt(playerId);
+        if (rankedAt === undefined || game.playedAt < rankedAt || rankedAwarded.has(playerId)) continue;
+        rankedAwarded.add(playerId);
         this.#addAchievement(
-          game.winner,
-          this.#createAchievement(
-            "ranked",
-            game.winner,
-            game.playedAt,
-            { gameId: game.id, opponent: game.loser },
-            game.id,
-          ),
-        );
-      }
-      if (loser.gamesPlayed === gameLimitForRanked) {
-        this.#addAchievement(
-          game.loser,
-          this.#createAchievement(
-            "ranked",
-            game.loser,
-            game.playedAt,
-            { gameId: game.id, opponent: game.winner },
-            game.id,
-          ),
+          playerId,
+          this.#createAchievement("ranked", playerId, game.playedAt, { gameId: game.id, opponent }, game.id),
         );
       }
 
@@ -1836,8 +1824,6 @@ export class Achievements {
   // players were beaten / lost to / played and the player's first game (so
   // the display can show how long it took).
   #checkFullHouseAndHumbledAchievements() {
-    const gameLimit = this.parent.client.gameLimitForRanked;
-
     // Per-player active-status timeline (same construction as the Elo pass).
     type Transition = { time: number; active: boolean };
     const timelines = new Map<string, Transition[]>();
@@ -1887,12 +1873,12 @@ export class Achievements {
       set.add(value);
     };
 
-    // The ranked cohort at `atTime`: players with ≥ gameLimit games so far
-    // who are active at that moment (a deactivated player is not ranked).
+    // The ranked cohort at `atTime`: players who are ranked at that moment
+    // and active (a deactivated player is not ranked).
     const cohortAt = (atTime: number): Set<string> => {
       const cohort = new Set<string>();
-      for (const [id, games] of totalGames) {
-        if (games < gameLimit) continue;
+      for (const id of this.parent.ranking.starts.keys()) {
+        if (!this.parent.ranking.isRankedAt(id, atTime)) continue;
         if (!isActiveAt(id, atTime)) continue;
         cohort.add(id);
       }
@@ -2002,22 +1988,21 @@ export class Achievements {
   /**
    * Runs a second pass over games to award Elo / rank-derived achievements.
    *
-   * Uses its own minimal Elo tracker (only `elo` + `totalGames` per player)
+   * Uses its own minimal Elo tracker (`elo`, `totalGames` and `ranked` per player)
    * plus per-player active-status timelines derived from PLAYER_CREATED /
    * PLAYER_DEACTIVATED / PLAYER_REACTIVATED events. Rank is computed using
-   * the leaderboard definition — a player must have ≥ gameLimitForRanked
-   * games and have been active at the moment of the game.
+   * the leaderboard definition — a player must be ranked (PLAYER_RANKED)
+   * and have been active at the moment of the game.
    *
    * Per-game cost is O(P) for rank lookups (with a tiny isActiveAt factor).
    * Total O(G * P).
    */
   #calculateEloAchievements() {
-    const gameLimit = this.parent.client.gameLimitForRanked;
-
-    type EloEntry = { elo: number; totalGames: number };
+    // `ranked` is true from the PLAYER_RANKED time. A game moves Elo only when both players are ranked
+    type EloEntry = { elo: number; totalGames: number; ranked: boolean };
     const playerMap = new Map<string, EloEntry>();
     for (const player of this.parent.allPlayers) {
-      playerMap.set(player.id, { elo: Elo.INITIAL_ELO, totalGames: 0 });
+      playerMap.set(player.id, { elo: Elo.INITIAL_ELO, totalGames: 0, ranked: false });
     }
 
     // Per-player active-status timeline: each entry is a transition.
@@ -2053,16 +2038,16 @@ export class Achievements {
       return active;
     };
 
-    // Returns null if the player isn't ranked at `atTime` — must have ≥
-    // gameLimitForRanked games and have been active at that moment.
+    // Returns null if the player isn't ranked at `atTime` — must be ranked
+    // and have been active at that moment.
     const getRank = (playerId: string, atTime: number): number | null => {
       const player = playerMap.get(playerId);
-      if (!player || player.totalGames < gameLimit) return null;
+      if (!player || !player.ranked) return null;
       if (!isActiveAt(playerId, atTime)) return null;
       let higher = 0;
       for (const [otherId, other] of playerMap) {
         if (otherId === playerId) continue;
-        if (other.totalGames < gameLimit) continue;
+        if (!other.ranked) continue;
         if (!isActiveAt(otherId, atTime)) continue;
         if (other.elo > player.elo) higher++;
       }
@@ -2074,7 +2059,7 @@ export class Achievements {
     const countRankedAt = (atTime: number): number => {
       let count = 0;
       for (const [id, player] of playerMap) {
-        if (player.totalGames < gameLimit) continue;
+        if (!player.ranked) continue;
         if (!isActiveAt(id, atTime)) continue;
         count++;
       }
@@ -2173,7 +2158,7 @@ export class Achievements {
     const computeRank1Holder = (atTime: number): string | null => {
       let best: { id: string; elo: number } | null = null;
       for (const [id, p] of playerMap) {
-        if (p.totalGames < gameLimit) continue;
+        if (!p.ranked) continue;
         if (!isActiveAt(id, atTime)) continue;
         if (!best || p.elo > best.elo) best = { id, elo: p.elo };
       }
@@ -2183,8 +2168,8 @@ export class Achievements {
     // Climber tracking: each time a player is post-match ranked, lock
     // in their first-ranked Elo (and update the running low downward).
     // Award the achievement once when current Elo - low ≥ 300.
-    const updateClimber = (playerId: string, currentElo: number, totalGames: number, time: number, gameId: string) => {
-      if (totalGames < gameLimit) return;
+    const updateClimber = (playerId: string, currentElo: number, ranked: boolean, time: number, gameId: string) => {
+      if (!ranked) return;
       if (!isActiveAt(playerId, time)) return;
       const prevLow = this.climberAllTimeLow.get(playerId);
       if (prevLow === undefined || currentElo < prevLow.elo) {
@@ -2228,8 +2213,8 @@ export class Achievements {
     // ranked players at `time` and award any new throne / podium that
     // becomes earnable. The optional `skip` set lets the caller exclude
     // players whose own pre-match state should govern eligibility — used
-    // by the per-game recheck so a winner/loser who just crossed
-    // gameLimitForRanked doesn't sneak past the pre-match-ranked rule.
+    // by the per-game recheck so the pre-match state of a winner/loser
+    // governs its own eligibility.
     // `gameId` is the game that shifted the leaderboard, when a game did. A
     // recheck after a deactivation lifts players with no game behind it.
     const recheckRankAchievementsAt = (time: number, skip?: Set<string>, gameId?: string) => {
@@ -2279,7 +2264,11 @@ export class Achievements {
     // Build a time-ordered action list of games + active-state changes.
     // Games at the same time as a state-change event are processed
     // first so the recheck sees the post-game state.
-    type Action = { kind: "game"; time: number; game: Game } | { kind: "recheck"; time: number };
+    // A ranking comes after the games at the same time, like in the Elo calculation.
+    type Action =
+      | { kind: "game"; time: number; game: Game }
+      | { kind: "recheck"; time: number }
+      | { kind: "ranked"; time: number; playerId: string; startElo: number };
     const actions: Action[] = [];
     for (const g of this.parent.games) {
       actions.push({ kind: "game", time: g.playedAt, game: g });
@@ -2289,13 +2278,28 @@ export class Achievements {
         actions.push({ kind: "recheck", time: e.time });
       }
     }
+    for (const [playerId, { rankedAt, startElo }] of this.parent.ranking.starts) {
+      if (playerMap.has(playerId)) actions.push({ kind: "ranked", time: rankedAt, playerId, startElo });
+    }
+    const kindOrder: Record<Action["kind"], number> = { game: 0, ranked: 1, recheck: 2 };
     actions.sort((a, b) => {
       if (a.time !== b.time) return a.time - b.time;
-      if (a.kind === b.kind) return 0;
-      return a.kind === "game" ? -1 : 1;
+      return kindOrder[a.kind] - kindOrder[b.kind];
     });
 
     for (const action of actions) {
+      if (action.kind === "ranked") {
+        const entry = playerMap.get(action.playerId)!;
+        entry.ranked = true;
+        entry.elo = action.startElo;
+        // The start Elo is the first low for Climber
+        if (isActiveAt(action.playerId, action.time)) {
+          this.climberAllTimeLow.set(action.playerId, { elo: action.startElo, time: action.time });
+        }
+        recheckRankAchievementsAt(action.time);
+        previousThroneHolder = computeRank1Holder(action.time);
+        continue;
+      }
       if (action.kind === "recheck") {
         recheckRankAchievementsAt(action.time);
         previousThroneHolder = computeRank1Holder(action.time);
@@ -2404,18 +2408,20 @@ export class Achievements {
       loser.totalGames++;
       const winnerEloBefore = winner.elo;
       const loserEloBefore = loser.elo;
-      const { winnersNewElo, losersNewElo } = Elo.calculateELO(winner.elo, loser.elo);
-      winner.elo = winnersNewElo;
-      loser.elo = losersNewElo;
-      const eloGain = winnersNewElo - winnerEloBefore;
+      if (winner.ranked && loser.ranked) {
+        const { winnersNewElo, losersNewElo } = Elo.calculateELO(winner.elo, loser.elo);
+        winner.elo = winnersNewElo;
+        loser.elo = losersNewElo;
+      }
+      const eloGain = winner.elo - winnerEloBefore;
 
       // King Maker tracking: zero-sum Elo move feeds both players' maps.
       updateNetGain(game.winner, game.loser, eloGain);
       updateNetGain(game.loser, game.winner, -eloGain);
 
       // Update Climber tracking for both players (low + threshold check).
-      updateClimber(game.winner, winner.elo, winner.totalGames, game.playedAt, game.id);
-      updateClimber(game.loser, loser.elo, loser.totalGames, game.playedAt, game.id);
+      updateClimber(game.winner, winner.elo, winner.ranked, game.playedAt, game.id);
+      updateClimber(game.loser, loser.elo, loser.ranked, game.playedAt, game.id);
 
       // Post-match ranks.
       const winnerRankAfter = getRank(game.winner, game.playedAt);
@@ -2538,7 +2544,7 @@ export class Achievements {
           const leapfroggedPlayers: string[] = [];
           for (const [otherId, other] of playerMap) {
             if (otherId === game.winner) continue;
-            if (other.totalGames < gameLimit) continue;
+            if (!other.ranked) continue;
             if (!isActiveAt(otherId, game.playedAt)) continue;
             const otherEloBefore = otherId === game.loser ? loserEloBefore : other.elo;
             if (otherEloBefore > winnerEloBefore && other.elo < winner.elo) {
@@ -2649,11 +2655,8 @@ export class Achievements {
 
       // Re-check non-participants. The loser's Elo drop can promote a
       // player who was at rank 4 into rank 3 (or the rank-1 player into
-      // rank 2, demoting them); equally, a player crossing
-      // gameLimitForRanked in this game can lift the ranked pool past
-      // the ≥5 threshold and enable previously-blocked awards. The
-      // winner and loser are excluded so their own pre-match-ranked
-      // rule still governs.
+      // rank 2, demoting them). The winner and loser are excluded so their
+      // own pre-match-ranked rule still governs.
       recheckRankAchievementsAt(game.playedAt, new Set([game.winner, game.loser]), game.id);
 
       previousThroneHolder = computeRank1Holder(game.playedAt);
@@ -4137,7 +4140,23 @@ export class Achievements {
     const SIX_MONTHS = 6 * 30 * 24 * 60 * 60 * 1000;
     const ONE_YEAR = 365 * 24 * 60 * 60 * 1000;
     const TWO_YEARS = 2 * ONE_YEAR;
-    const gameLimitForRanked = this.parent.client.gameLimitForRanked;
+    // "Ranked" progress counts toward the three requirements of the latest rules together
+    const rankingProgress = this.parent.ranking.getProgress(playerId);
+    const rankedProgressTarget = rankingProgress
+      ? Math.max(
+          1,
+          rankingProgress.requirements.minOpponents +
+            rankingProgress.requirements.minGames +
+            rankingProgress.requirements.minGamesWithPoints,
+        )
+      : 1;
+    const rankedProgressCurrent = this.parent.ranking.isRanked(playerId)
+      ? rankedProgressTarget
+      : rankingProgress
+        ? Math.min(rankingProgress.progress.opponents, rankingProgress.requirements.minOpponents) +
+          Math.min(rankingProgress.progress.games, rankingProgress.requirements.minGames) +
+          Math.min(rankingProgress.progress.gamesWithPoints, rankingProgress.requirements.minGamesWithPoints)
+        : 0;
 
     // The key order here is the order achievements appear in the player's
     // Progress tab (which iterates this object). Grouped by theme, and within
@@ -4145,7 +4164,7 @@ export class Achievements {
     const progression: AchievementProgression = {
       // Getting started
       "first-game": { current: 0, target: 1, earned: 0 },
-      ranked: { current: 0, target: gameLimitForRanked, earned: 0 },
+      ranked: { current: 0, target: rankedProgressTarget, earned: 0 },
 
       // Win streaks
       "streak-all-10": { current: 0, target: 10, earned: 0 },
@@ -4625,11 +4644,8 @@ export class Achievements {
     });
 
     // Update progression with current stats
-    // "Ranked" progress is the games played toward the ranked threshold,
-    // capped at the target so it never exceeds 100% once earned — going
-    // beyond would leak the player's total games count.
     progression["first-game"].current = Math.min(gamesPlayedCount, 1);
-    progression["ranked"].current = Math.min(gamesPlayedCount, gameLimitForRanked);
+    progression["ranked"].current = rankedProgressCurrent;
     progression["donut-1"].current = donutCount;
     progression["donut-5"].current = donutCount;
     progression["donut-baker"].current = Math.min(donutsGivenCount, DONUT_BAKER_TARGET);

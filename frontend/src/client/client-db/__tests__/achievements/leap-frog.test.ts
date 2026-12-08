@@ -1,3 +1,4 @@
+import { rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
@@ -72,7 +73,7 @@ describe("Leap Frog Achievement", () => {
       events.push(game(`g${i}`, 100 + i, "alice", "bob"));
     }
 
-    const tt = new TennisTable({ events, gameLimitForRankedOverride: 5 });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(leaps(tt, "alice")).toHaveLength(0);
@@ -91,7 +92,7 @@ describe("Leap Frog Achievement", () => {
       events.push(game(`flip-${i}`, 200 + i, "bob", "alice"));
     }
 
-    const tt = new TennisTable({ events, gameLimitForRankedOverride: 5 });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(leaps(tt, "bob")).toHaveLength(0);
@@ -101,7 +102,7 @@ describe("Leap Frog Achievement", () => {
   it("awards the first 2-rank jump and establishes the league record", () => {
     const { events } = buildScenario([3]);
 
-    const tt = new TennisTable({ events, gameLimitForRankedOverride: 1 });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const awards = leaps(tt, "x0");
@@ -127,7 +128,7 @@ describe("Leap Frog Achievement", () => {
     // equals the record.
     const { events, challengerIds } = buildScenario([3, 6, 9, 9]);
 
-    const tt = new TennisTable({ events, gameLimitForRankedOverride: 1 });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     // All leap-frog awards in chronological order.
@@ -153,7 +154,7 @@ describe("Leap Frog Achievement", () => {
     // x0 jumps 2, x1 jumps 5 → record ends at 5 held by x1.
     const { events } = buildScenario([3, 6]);
 
-    const tt = new TennisTable({ events, gameLimitForRankedOverride: 1 });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const x1 = tt.achievements.getPlayerProgression("x1")["leap-frog"];
@@ -182,7 +183,7 @@ describe("Leap Frog Achievement", () => {
     for (let i = 0; i < 5; i++) events.push(game(`setup-${i}`, 100 + i, "alice", "bob"));
     for (let i = 0; i < 6; i++) events.push(game(`flip-${i}`, 200 + i, "bob", "alice"));
 
-    const tt = new TennisTable({ events, gameLimitForRankedOverride: 5 });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const bob = tt.achievements.getPlayerProgression("bob")["leap-frog"];

@@ -20,7 +20,7 @@ export class LeaderboardChanges {
     const scoreMaps: { time: number; map: Map<string, PlayerWithElo> }[] = [];
     let lastGamesMap: { time: number; map: Map<string, PlayerWithElo> } = { time: 0, map: new Map() };
 
-    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, (map, game) => {
+    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, this.parent.ranking.starts, (map, game) => {
       if (game.playedAt > twoDaysAgo) {
         scoreMaps.push({ time: game.playedAt, map: structuredClone(map) });
       } else {
@@ -35,7 +35,7 @@ export class LeaderboardChanges {
 
     {
       const leaderboard = Array.from(lastGamesMap.map)
-        .filter(([, player]) => player.totalGames >= this.parent.client.gameLimitForRanked)
+        .filter(([, player]) => player.ranked)
         .filter(([id]) => isActive(id))
         .map(([, player]) => ({ id: player.id, score: player.elo }))
         .sort((a, b) => b.score - a.score);
@@ -51,7 +51,7 @@ export class LeaderboardChanges {
 
     scoreMaps.forEach(({ time, map }) => {
       const leaderboard = Array.from(map)
-        .filter(([, player]) => player.totalGames >= this.parent.client.gameLimitForRanked)
+        .filter(([, player]) => player.ranked)
         .filter(([id]) => isActive(id))
         .map(([, player]) => ({ id: player.id, score: player.elo }))
         .sort((a, b) => b.score - a.score);

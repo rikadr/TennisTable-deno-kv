@@ -31,6 +31,19 @@ import {
   weakerPlayer,
   weekdayShares,
 } from "./statistics-aggregations";
+import { everyoneRanked } from "../../client/client-db/test-utils/ranking-test-utils";
+import { RankingStarts } from "../../client/client-db/elo";
+
+/** Each player is ranked at the first game of the player, like a game limit of 1 */
+function rankedAtFirstGame(played: Game[]): RankingStarts {
+  const rankings = new Map<string, { rankedAt: number; startElo: number }>();
+  for (const entry of [...played].sort((a, b) => a.playedAt - b.playedAt)) {
+    for (const id of [entry.winner, entry.loser]) {
+      if (!rankings.has(id)) rankings.set(id, { rankedAt: entry.playedAt, startElo: 1000 });
+    }
+  }
+  return rankings;
+}
 
 // 2024-01-01 was a Monday, so a weekday index is easy to reason about.
 const MONDAY = new Date(2024, 0, 1, 12, 0).getTime();
@@ -265,8 +278,8 @@ describe("gameLevelStats", () => {
   const players = [player("alice"), player("bob"), player("carol")];
 
   it("stays silent when the period holds no game", () => {
-    expect(gameLevelStats([], players, 3, 0)).toBeUndefined();
-    expect(gameLevelStats(games(2), players, 3, MONDAY + DAY_MS)).toBeUndefined();
+    expect(gameLevelStats([], players, everyoneRanked(players), 0)).toBeUndefined();
+    expect(gameLevelStats(games(2), players, everyoneRanked(players), MONDAY + DAY_MS)).toBeUndefined();
   });
 
   it("reads the rating gap of the games of the period only", () => {
@@ -278,8 +291,8 @@ describe("gameLevelStats", () => {
       game({ winner: "alice", loser: "bob", playedAt: MONDAY + 2 * DAY_MS }),
     ];
 
-    const all = gameLevelStats(played, players, 3, 0)!;
-    const last = gameLevelStats(played, players, 3, MONDAY + 2 * DAY_MS)!;
+    const all = gameLevelStats(played, players, everyoneRanked(players), 0)!;
+    const last = gameLevelStats(played, players, everyoneRanked(players), MONDAY + 2 * DAY_MS)!;
 
     expect(all.medianRatingGap).toBeGreaterThan(0);
     expect(last.medianRatingGap).toBeGreaterThan(all.medianRatingGap);
@@ -294,21 +307,21 @@ describe("gameLevelStats", () => {
 
     // The period holds the last two games. One of them repeats a pair that met
     // before the period, so it is not a first meeting.
-    const stats = gameLevelStats(played, players, 3, MONDAY + DAY_MS)!;
+    const stats = gameLevelStats(played, players, everyoneRanked(players), MONDAY + DAY_MS)!;
 
     expect(stats.firstMeeting).toBe(50);
     expect(stats.medianDaysSinceThePairPlayed).toBe(2);
   });
 
   it("leaves out the days since the pair played when every game is a first meeting", () => {
-    const stats = gameLevelStats([game({ winner: "alice", loser: "bob" })], players, 3, 0)!;
+    const stats = gameLevelStats([game({ winner: "alice", loser: "bob" })], players, everyoneRanked(players), 0)!;
 
     expect(stats.firstMeeting).toBe(100);
     expect(stats.medianDaysSinceThePairPlayed).toBeUndefined();
   });
 
   it("splits the games by how many players were ranked on the day", () => {
-    // The limit is 2 games, so a player is ranked from their third game on.
+    // Alice and bob are ranked at their second game, so from their third game on.
     const played = [
       game({ winner: "alice", loser: "bob", playedAt: MONDAY }),
       game({ winner: "alice", loser: "bob", playedAt: MONDAY + DAY_MS }),
@@ -316,10 +329,14 @@ describe("gameLevelStats", () => {
       game({ winner: "alice", loser: "bob", playedAt: MONDAY + 3 * DAY_MS }),
     ];
 
-    const stats = gameLevelStats(played, players, 2, 0)!;
+    const rankings = new Map([
+      ["alice", { rankedAt: MONDAY + DAY_MS, startElo: 1000 }],
+      ["bob", { rankedAt: MONDAY + DAY_MS, startElo: 1000 }],
+    ]);
+    const stats = gameLevelStats(played, players, rankings, 0)!;
 
-    // Game 1: neither. Game 2: alice and bob have 1 each, so neither. Game 3:
-    // alice has 2 and carol none. Game 4: alice and bob have enough.
+    // Game 1: neither. Game 2: neither, because a player is ranked after the game
+    // at the ranking time. Game 3: alice only. Game 4: alice and bob.
     expect(stats.rankedMix.neitherRanked).toBe(50);
     expect(stats.rankedMix.oneRanked).toBe(25);
     expect(stats.rankedMix.bothRanked).toBe(25);
@@ -600,7 +617,7 @@ describe("pairingCoverage", () => {
   it("reports the active players and the ranked players as two series", () => {
     const played = [game({ winner: "alice", loser: "bob" })];
 
-    const coverage = pairingCoverage(played, threePlayers, 1)!;
+    const coverage = pairingCoverage(played, threePlayers, rankedAtFirstGame(played))!;
 
     // Three active players make three pairs, and one of them has met. The two
     // players with a game make the one ranked pair, and it has met.
@@ -614,7 +631,7 @@ describe("pairingCoverage", () => {
       game({ playedAt: new Date(2024, 1, 5).getTime(), winner: "alice", loser: "bob" }),
     ];
 
-    const { trend } = pairingCoverage(played, threePlayers, 1)!;
+    const { trend } = pairingCoverage(played, threePlayers, rankedAtFirstGame(played))!;
 
     expect(trend.map((point) => point.period)).toEqual(["2024-01", "2024-02"]);
     // In January only alice and carol have a game, so they are the ranked pair.
@@ -633,7 +650,7 @@ describe("pairingCoverage", () => {
     // Dave joins in February, so he adds pairs to February and not to January.
     const events = [...threePlayers, created("dave", new Date(2024, 1, 1).getTime())];
 
-    const { trend } = pairingCoverage(played, events, 1)!;
+    const { trend } = pairingCoverage(played, events, rankedAtFirstGame(played))!;
 
     // January: three players, three pairs, one met.
     expect(trend[0].all).toBeCloseTo(33.333);
@@ -648,7 +665,7 @@ describe("pairingCoverage", () => {
       game({ playedAt: new Date(2024, 2, 5).getTime(), winner: "alice", loser: "carol" }),
     ];
 
-    const { trend } = pairingCoverage(played, threePlayers, 1)!;
+    const { trend } = pairingCoverage(played, threePlayers, rankedAtFirstGame(played))!;
 
     expect(trend.map((point) => point.period)).toEqual(["2024-01", "2024-02", "2024-03"]);
     expect(trend[1].all).toBeCloseTo(33.333);
@@ -657,7 +674,7 @@ describe("pairingCoverage", () => {
   it("counts a pair once, whichever way round it played", () => {
     const played = [game({ winner: "alice", loser: "bob" }), game({ winner: "bob", loser: "alice" })];
 
-    expect(pairingCoverage(played, threePlayers, 1)!.now.all).toBeCloseTo(33.333);
+    expect(pairingCoverage(played, threePlayers, rankedAtFirstGame(played))!.now.all).toBeCloseTo(33.333);
   });
 
   it("leaves out a player who is no longer active", () => {
@@ -665,11 +682,11 @@ describe("pairingCoverage", () => {
     const events = [...threePlayers, deactivated("bob", new Date(2024, 5, 1).getTime())];
 
     // Bob is out, so the pair he played is gone and alice and carol have not met.
-    expect(pairingCoverage(played, events, 1)!.now.all).toBe(0);
+    expect(pairingCoverage(played, events, rankedAtFirstGame(played))!.now.all).toBe(0);
   });
 
   it("says nothing when there is no game to measure", () => {
-    expect(pairingCoverage([], threePlayers, 1)).toBeUndefined();
+    expect(pairingCoverage([], threePlayers, rankedAtFirstGame([]))).toBeUndefined();
   });
 });
 
@@ -986,7 +1003,7 @@ describe("closeMatchups", () => {
     // Alice wins every game, so the gap grows past the close matchup limit.
     const played = games(30);
 
-    const close = closeMatchups(played, players, played[1].playedAt);
+    const close = closeMatchups(played, players, everyoneRanked(players), played[1].playedAt);
 
     expect(close[0]).toBe(played[1]);
     expect(close.length).toBeGreaterThan(1);
@@ -1048,7 +1065,9 @@ describe("tableSidesByRating", () => {
     ];
 
     // Games 2 and 3 put alice on the bad side. Game 4 puts bob on it.
-    expect(tableSidesByRating(played, players, 0)!.strongerTakesTheBadSide).toBeCloseTo((2 / 3) * 100);
+    expect(tableSidesByRating(played, players, everyoneRanked(players), 0)!.strongerTakesTheBadSide).toBeCloseTo(
+      (2 / 3) * 100,
+    );
   });
 
   it("gives the games won with more sets on the bad side in a close matchup, against the ratings", () => {
@@ -1061,7 +1080,7 @@ describe("tableSidesByRating", () => {
       sided({ winner: "bob", loser: "alice" }, ["B", "G"]),
     ];
 
-    const { moreBadSideSets } = tableSidesByRating(played, players, 0)!;
+    const { moreBadSideSets } = tableSidesByRating(played, players, everyoneRanked(players), 0)!;
 
     expect(moreBadSideSets!.won).toBe(50);
     const bobExpected = Elo.expectedResult(Elo.INITIAL_ELO - Elo.K / 2, Elo.INITIAL_ELO + Elo.K / 2);
@@ -1072,8 +1091,8 @@ describe("tableSidesByRating", () => {
     // Alice wins every game, so the gap grows past the close matchup limit.
     const played = Array.from({ length: 30 }, () => sided({ winner: "alice", loser: "bob" }, ["B"]));
 
-    const close = tableSidesByRating(played.slice(0, 2), players, 0)!.moreBadSideSets!;
-    const stats = tableSidesByRating(played, players, 0)!;
+    const close = tableSidesByRating(played.slice(0, 2), players, everyoneRanked(players), 0)!.moreBadSideSets!;
+    const stats = tableSidesByRating(played, players, everyoneRanked(players), 0)!;
     const all = stats.moreBadSideSets!;
     const limit = Elo.expectedResult(Elo.INITIAL_ELO + CLOSE_MATCHUP_GAP, Elo.INITIAL_ELO) * 100;
 
@@ -1088,7 +1107,7 @@ describe("tableSidesByRating", () => {
   it("aggregates only the games from the cutoff, and stays silent without sides", () => {
     const played = [sided({ playedAt: MONDAY - DAY_MS }, ["B"]), game()];
 
-    expect(tableSidesByRating(played, players, MONDAY)).toBeUndefined();
+    expect(tableSidesByRating(played, players, everyoneRanked(players), MONDAY)).toBeUndefined();
   });
 });
 
@@ -1101,7 +1120,7 @@ describe("forEachGameWithPreGameStanding", () => {
     ];
 
     const seen: PreGameStanding[] = [];
-    forEachGameWithPreGameStanding(played, players, (_, standing) => seen.push(standing));
+    forEachGameWithPreGameStanding(played, players, everyoneRanked(players), (_, standing) => seen.push(standing));
 
     // Both start at the initial rating and the first game is an even matchup,
     // so the winner takes half of K and the loser gives up the same.
@@ -1116,7 +1135,7 @@ describe("forEachGameWithPreGameStanding", () => {
     const played = [game({ winner: "alice", loser: "bob" }), game({ winner: "alice", loser: "bob" })];
 
     const seen: PreGameStanding[] = [];
-    forEachGameWithPreGameStanding(played, players, (_, standing) => seen.push(standing));
+    forEachGameWithPreGameStanding(played, players, everyoneRanked(players), (_, standing) => seen.push(standing));
 
     expect(seen[0].played).toEqual({ winner: 0, loser: 0 });
     expect(seen[1].played).toEqual({ winner: 1, loser: 1 });
@@ -1128,27 +1147,27 @@ describe("ratingGapDistribution", () => {
   const played = games(20, { winner: "alice", loser: "bob" });
 
   it("gives the wins view and the losses view opposite averages", () => {
-    const wins = ratingGapDistribution(played, players, "wins")!;
-    const losses = ratingGapDistribution(played, players, "losses")!;
+    const wins = ratingGapDistribution(played, players, everyoneRanked(players), "wins")!;
+    const losses = ratingGapDistribution(played, players, everyoneRanked(players), "losses")!;
 
     expect(wins.averageGap).toBeCloseTo(-losses.averageGap);
   });
 
   it("averages to zero over all games, because each game counts from both sides", () => {
-    const all = ratingGapDistribution(played, players, "all")!;
+    const all = ratingGapDistribution(played, players, everyoneRanked(players), "all")!;
 
     expect(all.averageGap).toBeCloseTo(0);
   });
 
   it("measures each group against the most common one", () => {
-    const all = ratingGapDistribution(played, players, "all")!;
+    const all = ratingGapDistribution(played, players, everyoneRanked(players), "all")!;
 
     expect(Math.max(...all.buckets.map((bucket) => bucket.share))).toBe(100);
   });
 
   it("keeps zero as the middle group", () => {
     for (const view of ["all", "wins", "losses"] as const) {
-      const { buckets } = ratingGapDistribution(played, players, view)!;
+      const { buckets } = ratingGapDistribution(played, players, everyoneRanked(players), view)!;
 
       expect(buckets).toHaveLength(buckets.length | 1);
       expect(buckets[Math.floor(buckets.length / 2)].gapGroup).toBe(0);
@@ -1158,15 +1177,15 @@ describe("ratingGapDistribution", () => {
 
   it("gives the three views the same groups, so a toggle only changes the heights", () => {
     const groupsOf = (view: GapView) =>
-      ratingGapDistribution(played, players, view)!.buckets.map((bucket) => bucket.gapGroup);
+      ratingGapDistribution(played, players, everyoneRanked(players), view)!.buckets.map((bucket) => bucket.gapGroup);
 
     expect(groupsOf("wins")).toEqual(groupsOf("all"));
     expect(groupsOf("losses")).toEqual(groupsOf("all"));
   });
 
   it("makes the wins view and the losses view mirror images", () => {
-    const wins = ratingGapDistribution(played, players, "wins")!.buckets;
-    const losses = ratingGapDistribution(played, players, "losses")!.buckets;
+    const wins = ratingGapDistribution(played, players, everyoneRanked(players), "wins")!.buckets;
+    const losses = ratingGapDistribution(played, players, everyoneRanked(players), "losses")!.buckets;
 
     expect(wins.map((bucket) => bucket.share)).toEqual([...losses].reverse().map((bucket) => bucket.share));
   });
@@ -1174,13 +1193,13 @@ describe("ratingGapDistribution", () => {
   it("gives every view on a single game, and nothing on none", () => {
     const one = games(1, { winner: "alice", loser: "bob" });
 
-    expect(ratingGapDistribution(one, players, "all")).toBeDefined();
-    expect(ratingGapDistribution(one, players, "wins")).toBeDefined();
-    expect(ratingGapDistribution([], players, "all")).toBeUndefined();
+    expect(ratingGapDistribution(one, players, everyoneRanked(players), "all")).toBeDefined();
+    expect(ratingGapDistribution(one, players, everyoneRanked(players), "wins")).toBeDefined();
+    expect(ratingGapDistribution([], players, everyoneRanked(players), "all")).toBeUndefined();
   });
 
   it("reports a share per group and never a count", () => {
-    const all = ratingGapDistribution(played, players, "all")!;
+    const all = ratingGapDistribution(played, players, everyoneRanked(players), "all")!;
 
     expect(Object.keys(all.buckets[0]).sort()).toEqual(["gapGroup", "share"]);
   });
@@ -1203,13 +1222,13 @@ describe("upsetRate", () => {
     // The straight wins at the end open a wider gap, but only for a few games.
     const played = [...alternating(MIN_GAMES_PER_BUCKET + 10), ...games(6, { winner: "alice", loser: "bob" })];
 
-    const rate = upsetRate(played, players)!;
+    const rate = upsetRate(played, players, everyoneRanked(players))!;
 
     expect(rate.points.map((point) => point.gapGroup)).toEqual([0]);
   });
 
   it("expects close to a coin flip when the two ratings are near each other", () => {
-    const rate = upsetRate(alternating(MIN_GAMES_PER_BUCKET + 10), players)!;
+    const rate = upsetRate(alternating(MIN_GAMES_PER_BUCKET + 10), players, everyoneRanked(players))!;
     const evenGroup = rate.points.find((point) => point.gapGroup === 0)!;
 
     expect(evenGroup.expected).toBeGreaterThan(40);
@@ -1219,7 +1238,7 @@ describe("upsetRate", () => {
   it("counts a win by the lower rated player as an upset", () => {
     // Alternating winners means the player who won the previous game is ahead,
     // so every game is won by the lower rated of the two.
-    const rate = upsetRate(alternating(MIN_GAMES_PER_BUCKET + 10), players)!;
+    const rate = upsetRate(alternating(MIN_GAMES_PER_BUCKET + 10), players, everyoneRanked(players))!;
 
     expect(rate.points.find((point) => point.gapGroup === 0)!.actual).toBe(100);
     expect(rate.favouriteWinRate).toBe(0);
@@ -1232,7 +1251,7 @@ describe("upsetRate", () => {
     );
     const debutPlayers = debuts.flatMap((entry) => [player(entry.winner), player(entry.loser)]);
 
-    expect(upsetRate(debuts, debutPlayers)).toBeUndefined();
+    expect(upsetRate(debuts, debutPlayers, everyoneRanked(debutPlayers))).toBeUndefined();
   });
 });
 
@@ -1240,7 +1259,8 @@ describe("weakerPlayer", () => {
   const standing = (
     elo: { winner: number; loser: number },
     played: { winner: number; loser: number },
-  ): PreGameStanding => ({ elo, played });
+    ranked = { winner: true, loser: true },
+  ): PreGameStanding => ({ elo, played, ranked });
 
   it("picks the lower rated player", () => {
     expect(weakerPlayer(standing({ winner: 900, loser: 1100 }, { winner: 5, loser: 5 }))).toBe("winner");
@@ -1256,6 +1276,12 @@ describe("weakerPlayer", () => {
     expect(weakerPlayer(standing({ winner: 1000, loser: 1000 }, { winner: 0, loser: 0 }))).toBeUndefined();
   });
 
+  it("reports no weaker player when a player is not ranked", () => {
+    expect(
+      weakerPlayer(standing({ winner: 900, loser: 1100 }, { winner: 5, loser: 5 }, { winner: false, loser: true })),
+    ).toBeUndefined();
+  });
+
   it("lets the rating decide even when the experience points the other way", () => {
     expect(weakerPlayer(standing({ winner: 900, loser: 1100 }, { winner: 99, loser: 1 }))).toBe("winner");
   });
@@ -1265,8 +1291,10 @@ describe("rankMovement", () => {
   const summary = (id: string, elo: number, history: { time: number; eloAfterGame: number }[]) => ({
     id,
     elo,
-    games: history,
+    games: history.map((entry) => ({ ...entry, ranked: true })),
   });
+  const rankedAt = (entries: [string, number][]) =>
+    new Map(entries.map(([id, time]) => [id, { rankedAt: time, startElo: 1000 }]));
 
   it("compares only the players who were ranked at both moments", () => {
     const cutoff = 100;
@@ -1285,14 +1313,20 @@ describe("rankMovement", () => {
         summary("carol", 1050, [{ time: 150, eloAfterGame: 1050 }]),
       ],
       cutoff,
-      1,
+      rankedAt([
+        ["alice", 0],
+        ["bob", 0],
+        ["carol", 150],
+      ]),
     );
 
     expect(movement).toEqual({ moved: 100, climbed: 50, fell: 50 });
   });
 
   it("stays silent when there is nothing to compare", () => {
-    expect(rankMovement([summary("alice", 1000, [{ time: 50, eloAfterGame: 1000 }])], 100, 1)).toBeUndefined();
+    expect(
+      rankMovement([summary("alice", 1000, [{ time: 50, eloAfterGame: 1000 }])], 100, rankedAt([["alice", 0]])),
+    ).toBeUndefined();
   });
 });
 
@@ -1307,7 +1341,7 @@ describe("the privacy rule", () => {
       activityTrend(played, "month"),
       detailLevels(played),
       detailLevelTrend(played),
-      gameLevelStats(played, players, 3, 0),
+      gameLevelStats(played, players, everyoneRanked(players), 0),
       // `leaguePace` is left out on purpose: it is the documented exception and
       // carries the games of the whole league. See the header of the file.
       setLevelStats(games(10, { score: { setsWon: { gameWinner: 2, gameLoser: 0 } } })),
@@ -1316,8 +1350,8 @@ describe("the privacy rule", () => {
           score: { setsWon: { gameWinner: 1, gameLoser: 0 }, setPoints: [{ gameWinner: 11, gameLoser: 5 }] },
         }),
       ),
-      ratingGapDistribution(played, players, "all"),
-      upsetRate(played, players),
+      ratingGapDistribution(played, players, everyoneRanked(players), "all"),
+      upsetRate(played, players, everyoneRanked(players)),
     ];
 
     const forbidden = /count|total|games|players|number/i;

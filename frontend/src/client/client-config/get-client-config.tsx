@@ -15,7 +15,6 @@ export abstract class ClientConfig {
   snow: boolean;
   title: string;
   favicon: string;
-  gameLimitForRanked: number;
 
   protected constructor(data: {
     id?: string;
@@ -25,7 +24,6 @@ export abstract class ClientConfig {
     snow?: boolean;
     title: string;
     favicon: string;
-    gameLimitForRanked: number;
   }) {
     this.id = data.id;
     this.name = data.name;
@@ -34,7 +32,6 @@ export abstract class ClientConfig {
     this.snow = data.snow ?? false;
     this.title = data.title;
     this.favicon = data.favicon;
-    this.gameLimitForRanked = data.gameLimitForRanked;
   }
 }
 
