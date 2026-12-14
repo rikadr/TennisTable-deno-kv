@@ -339,23 +339,19 @@ export function SeasonPlayerPage() {
             />
           </div>
           <div className="p-2">
-            <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-              {unplayedOpponents.map((opponent) => (
+            {/* CSS columns fill top to bottom, so the order reads down each column first */}
+            <div className="columns-2 xs:columns-3 sm:columns-4 md:columns-6 gap-2">
+              {unplayedOpponents.map((opponent, index) => (
                 <Link
                   key={opponent.id}
                   to={`/season/player?seasonStart=${seasonStart}&playerId=${opponent.id}`}
-                  className="flex items-center gap-2 p-1 rounded hover:bg-primary-background/50 transition-colors text-sm"
+                  className="flex items-center gap-2 p-1 mb-1 break-inside-avoid rounded hover:bg-primary-background/50 transition-colors text-sm"
                 >
+                  {unplayedSort === "activity" && (
+                    <span className="w-5 shrink-0 text-right text-xs tabular-nums opacity-60">{index + 1}</span>
+                  )}
                   <ProfilePicture playerId={opponent.id} size={24} border={1} />
                   <span className="truncate">{context.playerName(opponent.id)}</span>
-                  {unplayedSort === "activity" && (
-                    <span
-                      className="ml-auto shrink-0 text-xs opacity-60"
-                      title={`${opponent.seasonGames} games played this season`}
-                    >
-                      {opponent.seasonGames}
-                    </span>
-                  )}
                 </Link>
               ))}
             </div>
