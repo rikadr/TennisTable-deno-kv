@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ProfilePicture } from "../player/profile-picture";
 import { useEventDbContext } from "../../wrappers/event-db-context";
@@ -5,9 +6,13 @@ import { fmtNum } from "../../common/number-utils";
 import { useTennisParams } from "../../hooks/use-tennis-params";
 import { dateString, RelativeTime, relativeTimeString } from "../../common/date-utils";
 import { GameScoreLink } from "../game/game-score-link";
+import { TwoOptionSwitch } from "../../common/two-option-switch";
+
+type UnplayedSort = "alphabetical" | "activity";
 
 export function SeasonPlayerPage() {
   const context = useEventDbContext();
+  const [unplayedSort, setUnplayedSort] = useState<UnplayedSort>("activity");
   const navigate = useNavigate();
   const { seasonStart, playerId } = useTennisParams();
 
@@ -102,9 +107,19 @@ export function SeasonPlayerPage() {
 
   // Get opponents not yet played
   const playedOpponentIds = new Set(stats.matchups.keys());
+  const seasonGameCounts = new Map<string, number>();
+  for (const game of season.games) {
+    seasonGameCounts.set(game.winner, (seasonGameCounts.get(game.winner) ?? 0) + 1);
+    seasonGameCounts.set(game.loser, (seasonGameCounts.get(game.loser) ?? 0) + 1);
+  }
   const unplayedOpponents = context.players
     .filter((player) => player.id !== playerId && !playedOpponentIds.has(player.id))
-    .sort((a, b) => context.playerName(a.id).localeCompare(context.playerName(b.id)));
+    .map((player) => ({ id: player.id, seasonGames: seasonGameCounts.get(player.id) ?? 0 }))
+    .sort((a, b) => {
+      const byName = context.playerName(a.id).localeCompare(context.playerName(b.id));
+      if (unplayedSort === "alphabetical") return byName;
+      return b.seasonGames - a.seasonGames || byName;
+    });
 
   // Check if any best performance games are missing balls score
   const hasMissingBallsScore = matchupData.some((matchup) => matchup.breakdown && !matchup.breakdown.hasBalls);
@@ -313,17 +328,28 @@ export function SeasonPlayerPage() {
       {/* Unplayed Opponents */}
       {unplayedOpponents.length > 0 && !hasEnded && (
         <div className="bg-secondary-background text-secondary-text rounded-lg overflow-hidden mb-6">
-          <div className="px-4 py-2 border-b border-secondary-text/20">
+          <div className="px-4 py-2 border-b border-secondary-text/20 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Opponents you have yet to play ({unplayedOpponents.length})</h3>
+            <TwoOptionSwitch
+              checked={unplayedSort === "alphabetical"}
+              onChange={(alphabetical) => setUnplayedSort(alphabetical ? "alphabetical" : "activity")}
+              leftLabel="Activity"
+              rightLabel="A-Z"
+              className="bg-primary-background/30 text-sm"
+            />
           </div>
           <div className="p-2">
-            <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-              {unplayedOpponents.map((opponent) => (
+            {/* CSS columns fill top to bottom, so the order reads down each column first */}
+            <div className="columns-2 xs:columns-3 sm:columns-4 md:columns-6 gap-2">
+              {unplayedOpponents.map((opponent, index) => (
                 <Link
                   key={opponent.id}
                   to={`/season/player?seasonStart=${seasonStart}&playerId=${opponent.id}`}
-                  className="flex items-center gap-2 p-1 rounded hover:bg-primary-background/50 transition-colors text-sm"
+                  className="flex items-center gap-2 p-1 mb-1 break-inside-avoid rounded hover:bg-primary-background/50 transition-colors text-sm"
                 >
+                  {unplayedSort === "activity" && (
+                    <span className="w-5 shrink-0 text-right text-xs tabular-nums opacity-60">{index + 1}</span>
+                  )}
                   <ProfilePicture playerId={opponent.id} size={24} border={1} />
                   <span className="truncate">{context.playerName(opponent.id)}</span>
                 </Link>

@@ -1,4 +1,5 @@
-import { Menu, MenuButton, MenuItem, MenuItems, Switch } from "@headlessui/react";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { TwoOptionSwitch } from "../../common/two-option-switch";
 import { Tournament, TournamentGame } from "../../client/client-db/tournaments/tournament";
 import { useSessionStorage } from "usehooks-ts";
 import { classNames } from "../../common/class-names";
@@ -127,32 +128,12 @@ export const TreeListToggle = ({
   setShowAsList: (value: boolean) => void;
 }) => {
   return (
-    <Switch
+    <TwoOptionSwitch
       checked={showAsList}
       onChange={setShowAsList}
-      className="group relative flex h-10 w-36 cursor-pointer rounded-full bg-secondary-background p-1 transition-colors duration-200 ease-in-out focus:outline-none data-[focus]:outline-1 data-[focus]:outline-white"
-    >
-      <div
-        className={classNames(
-          "absolute top-1/2 transform -translate-y-1/2 left-5 z-10",
-          showAsList ? "text-secondary-text" : "text-primary-text",
-        )}
-      >
-        Tree {!showAsList && "🌲"}
-      </div>
-      <div
-        className={classNames(
-          "absolute top-1/2 transform -translate-y-1/2 right-5 z-10",
-          showAsList ? "text-primary-text" : "text-secondary-text",
-        )}
-      >
-        {showAsList && "🟰"} List{" "}
-      </div>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none inline-block h-8 w-[5rem] translate-x-0 rounded-full bg-primary-background ring-0 shadow-lg transition duration-200 ease-in-out group-data-[checked]:translate-x-[3.5rem]"
-      />
-    </Switch>
+      leftLabel={<>Tree {!showAsList && "🌲"}</>}
+      rightLabel={<>{showAsList && "🟰"} List</>}
+    />
   );
 };
 
