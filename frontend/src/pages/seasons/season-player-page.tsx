@@ -6,13 +6,9 @@ import { fmtNum } from "../../common/number-utils";
 import { useTennisParams } from "../../hooks/use-tennis-params";
 import { dateString, RelativeTime, relativeTimeString } from "../../common/date-utils";
 import { GameScoreLink } from "../game/game-score-link";
+import { TwoOptionSwitch } from "../../common/two-option-switch";
 
 type UnplayedSort = "alphabetical" | "activity";
-
-const UNPLAYED_SORT_OPTIONS: { value: UnplayedSort; label: string }[] = [
-  { value: "activity", label: "Activity" },
-  { value: "alphabetical", label: "A-Z" },
-];
 
 export function SeasonPlayerPage() {
   const context = useEventDbContext();
@@ -334,23 +330,13 @@ export function SeasonPlayerPage() {
         <div className="bg-secondary-background text-secondary-text rounded-lg overflow-hidden mb-6">
           <div className="px-4 py-2 border-b border-secondary-text/20 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Opponents you have yet to play ({unplayedOpponents.length})</h3>
-            <div className="flex rounded-md overflow-hidden border border-secondary-text/30 text-xs">
-              {UNPLAYED_SORT_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={unplayedSort === option.value}
-                  onClick={() => setUnplayedSort(option.value)}
-                  className={`px-2 py-1 transition-colors ${
-                    unplayedSort === option.value
-                      ? "bg-primary-background text-primary-text font-semibold"
-                      : "hover:bg-primary-background/50"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <TwoOptionSwitch
+              checked={unplayedSort === "alphabetical"}
+              onChange={(alphabetical) => setUnplayedSort(alphabetical ? "alphabetical" : "activity")}
+              leftLabel="Activity"
+              rightLabel="A-Z"
+              className="bg-primary-background/30 text-sm"
+            />
           </div>
           <div className="p-2">
             <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
