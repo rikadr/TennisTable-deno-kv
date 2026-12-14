@@ -10,13 +10,13 @@ import { GameScoreLink } from "../game/game-score-link";
 type UnplayedSort = "alphabetical" | "activity";
 
 const UNPLAYED_SORT_OPTIONS: { value: UnplayedSort; label: string }[] = [
-  { value: "alphabetical", label: "A-Z" },
   { value: "activity", label: "Activity" },
+  { value: "alphabetical", label: "A-Z" },
 ];
 
 export function SeasonPlayerPage() {
   const context = useEventDbContext();
-  const [unplayedSort, setUnplayedSort] = useState<UnplayedSort>("alphabetical");
+  const [unplayedSort, setUnplayedSort] = useState<UnplayedSort>("activity");
   const navigate = useNavigate();
   const { seasonStart, playerId } = useTennisParams();
 
