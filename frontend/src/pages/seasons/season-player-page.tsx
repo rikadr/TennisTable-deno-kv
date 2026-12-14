@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ProfilePicture } from "../player/profile-picture";
 import { useEventDbContext } from "../../wrappers/event-db-context";
@@ -6,8 +7,16 @@ import { useTennisParams } from "../../hooks/use-tennis-params";
 import { dateString, RelativeTime, relativeTimeString } from "../../common/date-utils";
 import { GameScoreLink } from "../game/game-score-link";
 
+type UnplayedSort = "alphabetical" | "activity";
+
+const UNPLAYED_SORT_OPTIONS: { value: UnplayedSort; label: string }[] = [
+  { value: "alphabetical", label: "A-Z" },
+  { value: "activity", label: "Activity" },
+];
+
 export function SeasonPlayerPage() {
   const context = useEventDbContext();
+  const [unplayedSort, setUnplayedSort] = useState<UnplayedSort>("alphabetical");
   const navigate = useNavigate();
   const { seasonStart, playerId } = useTennisParams();
 
@@ -102,9 +111,19 @@ export function SeasonPlayerPage() {
 
   // Get opponents not yet played
   const playedOpponentIds = new Set(stats.matchups.keys());
+  const seasonGameCounts = new Map<string, number>();
+  for (const game of season.games) {
+    seasonGameCounts.set(game.winner, (seasonGameCounts.get(game.winner) ?? 0) + 1);
+    seasonGameCounts.set(game.loser, (seasonGameCounts.get(game.loser) ?? 0) + 1);
+  }
   const unplayedOpponents = context.players
     .filter((player) => player.id !== playerId && !playedOpponentIds.has(player.id))
-    .sort((a, b) => context.playerName(a.id).localeCompare(context.playerName(b.id)));
+    .map((player) => ({ id: player.id, seasonGames: seasonGameCounts.get(player.id) ?? 0 }))
+    .sort((a, b) => {
+      const byName = context.playerName(a.id).localeCompare(context.playerName(b.id));
+      if (unplayedSort === "alphabetical") return byName;
+      return b.seasonGames - a.seasonGames || byName;
+    });
 
   // Check if any best performance games are missing balls score
   const hasMissingBallsScore = matchupData.some((matchup) => matchup.breakdown && !matchup.breakdown.hasBalls);
@@ -313,8 +332,25 @@ export function SeasonPlayerPage() {
       {/* Unplayed Opponents */}
       {unplayedOpponents.length > 0 && !hasEnded && (
         <div className="bg-secondary-background text-secondary-text rounded-lg overflow-hidden mb-6">
-          <div className="px-4 py-2 border-b border-secondary-text/20">
+          <div className="px-4 py-2 border-b border-secondary-text/20 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Opponents you have yet to play ({unplayedOpponents.length})</h3>
+            <div className="flex rounded-md overflow-hidden border border-secondary-text/30 text-xs">
+              {UNPLAYED_SORT_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={unplayedSort === option.value}
+                  onClick={() => setUnplayedSort(option.value)}
+                  className={`px-2 py-1 transition-colors ${
+                    unplayedSort === option.value
+                      ? "bg-primary-background text-primary-text font-semibold"
+                      : "hover:bg-primary-background/50"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="p-2">
             <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
@@ -326,6 +362,14 @@ export function SeasonPlayerPage() {
                 >
                   <ProfilePicture playerId={opponent.id} size={24} border={1} />
                   <span className="truncate">{context.playerName(opponent.id)}</span>
+                  {unplayedSort === "activity" && (
+                    <span
+                      className="ml-auto shrink-0 text-xs opacity-60"
+                      title={`${opponent.seasonGames} games played this season`}
+                    >
+                      {opponent.seasonGames}
+                    </span>
+                  )}
                 </Link>
               ))}
             </div>
