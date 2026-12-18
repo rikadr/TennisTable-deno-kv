@@ -19,7 +19,7 @@ type Row = {
   rank: number;
   score: number;
   /** Score difference to the player one rank above */
-  interval?: number;
+  gap?: number;
   winLossRatio?: number;
   to: string;
 };
@@ -89,7 +89,7 @@ export const LeaderboardCard: React.FC<Props> = ({ view, setView, season }) => {
       playerId: player.playerId,
       rank: index + 1,
       score: player.seasonScore,
-      interval: list[index - 1] ? player.seasonScore - list[index - 1].seasonScore : undefined,
+      gap: list[index - 1] ? list[index - 1].seasonScore - player.seasonScore : undefined,
       to: `/player/${player.playerId}?tab=season`,
     }));
 
@@ -115,7 +115,7 @@ export const LeaderboardCard: React.FC<Props> = ({ view, setView, season }) => {
     playerId: player.id,
     rank: player.rank,
     score: player.elo,
-    interval: list[index - 1] ? player.elo - list[index - 1].elo : undefined,
+    gap: list[index - 1] ? list[index - 1].elo - player.elo : undefined,
     winLossRatio: player.wins / player.loss,
     to: `/player/${player.id}`,
   }));
@@ -151,7 +151,7 @@ const LeaderboardBody: React.FC<{ rows: Row[]; showWinLossRatio: boolean }> = ({
             <th className="py-1 px-1 xs:px-2 text-left font-light">#</th>
             <th className="py-1 px-1 xs:px-2 text-left font-normal">Player</th>
             <th className="py-1 px-1 xs:px-2 text-right font-light">Score</th>
-            <th className="py-1 px-1 xs:px-2 text-right font-light text-xs xs:text-sm md:text-base">Interval</th>
+            <th className="py-1 px-1 xs:px-2 text-right font-light text-xs xs:text-sm md:text-base">Gap</th>
             {showWinLossRatio && (
               <th className="py-1 px-1 xs:px-2 text-right font-light text-xs xs:text-sm md:text-base whitespace-nowrap">
                 🏆:💔
@@ -168,7 +168,7 @@ const LeaderboardBody: React.FC<{ rows: Row[]; showWinLossRatio: boolean }> = ({
                 {fmtNum(row.score, { digits: 0 })}
               </td>
               <td className="py-1 px-1 xs:px-2 text-right w-[1%] whitespace-nowrap text-xs xs:text-sm md:text-base">
-                {row.interval !== undefined ? fmtNum(row.interval, { digits: 0 }) : "-"}
+                {row.gap !== undefined ? fmtNum(row.gap, { digits: 0 }) : "-"}
               </td>
               {showWinLossRatio && (
                 <td className="py-1 px-1 xs:px-2 text-right w-[1%] whitespace-nowrap text-xs xs:text-sm md:text-base">
