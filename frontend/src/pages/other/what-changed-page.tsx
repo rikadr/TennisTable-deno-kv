@@ -746,7 +746,7 @@ export const WhatChangedPage: React.FC = () => {
                       // A player who is not registered yet has a Hall of Fame
                       // score of 0.
                       absentScore={absentScoreZero}
-                      onRowClick={(playerId) => navigate(`/hall-of-fame/${playerId}`)}
+                      onRowClick={(playerId) => setParams({ breakdown: "player", player: playerId })}
                     />
                   </>
                 ) : (
