@@ -1200,7 +1200,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
         "On the overall leaderboard, a second toggle changes the data source between the actual leaderboard and the expected leaderboard at each of the two times.",
       ),
       text(
-        "On the Hall of Fame score, a Breakdown toggle changes the rows of the table. All shows one row per player. Player shows one row per category of the score, for the player that you select. The All players option sums each category over all players. The rank then shows which category gives the most points.",
+        "On the Hall of Fame score, a Breakdown toggle changes the rows of the table. All shows one row per player. Player shows one row per category of the score, for the player that you select. The All players option sums each category over all players. The rank then shows which category gives the most points. A click on a player in the All table shows the Player breakdown for that player.",
       ),
       text(
         "The Games tab and the Achievements tab list the games played and the achievements earned in the period. An achievement opens the Achievements tab of the player page, at that achievement. The season leaderboard needs a period within 1 season.",
