@@ -145,6 +145,10 @@ function eventDataTemplate(type: string): unknown {
       return null;
     case EventTypeEnum.PLAYER_NAME_UPDATED:
       return { updatedName: "TODO" };
+    case EventTypeEnum.PLAYER_RANKED:
+      return { rankedAt: "TODO", startElo: "TODO", source: "admin" };
+    case EventTypeEnum.RANKING_RULES_SET:
+      return { minOpponents: "TODO", minGames: "TODO", minGamesWithPoints: "TODO" };
     case EventTypeEnum.GAME_CREATED:
       return { playedAt: "TODO", winner: "TODO", loser: "TODO" };
     case EventTypeEnum.GAME_DELETED:

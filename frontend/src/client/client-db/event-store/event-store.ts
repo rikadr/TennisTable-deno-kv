@@ -3,18 +3,21 @@ import { TennisTable } from "../tennis-table";
 import { PlyersProjector } from "./projectors/players-projector";
 import { GamesProjector } from "./projectors/games-projector";
 import { TournamentsProjector } from "./projectors/tournaments-projector";
+import { RankingProjector } from "./projectors/ranking-projector";
 
 export class EventStore {
   private parent: TennisTable;
   readonly playersProjector: PlyersProjector;
   readonly gamesProjector: GamesProjector;
   readonly tournamentsProjector: TournamentsProjector;
+  readonly rankingProjector: RankingProjector;
 
   constructor(parent: TennisTable) {
     this.parent = parent;
     this.playersProjector = new PlyersProjector();
     this.gamesProjector = new GamesProjector();
     this.tournamentsProjector = new TournamentsProjector();
+    this.rankingProjector = new RankingProjector();
 
     this.#projectEvents();
   }
@@ -34,6 +37,12 @@ export class EventStore {
           break;
         case EventTypeEnum.PLAYER_NAME_UPDATED:
           this.playersProjector.updateName(event);
+          break;
+        case EventTypeEnum.PLAYER_RANKED:
+          this.rankingProjector.rankPlayer(event);
+          break;
+        case EventTypeEnum.RANKING_RULES_SET:
+          this.rankingProjector.setRules(event);
           break;
         case EventTypeEnum.GAME_CREATED:
           this.gamesProjector.createGame(event);

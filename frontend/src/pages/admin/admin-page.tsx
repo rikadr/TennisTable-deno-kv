@@ -29,13 +29,15 @@ import { PlayerDiversityChart } from "./player-diversity-chart";
 import { PlayerGameCount } from "./player-game-count";
 import { HallOfFameCategoryBalance } from "./hall-of-fame-category-balance";
 import { WaitForAchievements } from "../../common/wait-for-achievements";
+import { RankingTab } from "./ranking";
 
-type TabType = "stats" | "games" | "players" | "users" | "events" | "local";
+type TabType = "stats" | "games" | "players" | "users" | "ranking" | "events" | "local";
 const tabs: { id: TabType; label: string }[] = [
   { id: "stats", label: "Stats" },
   { id: "games", label: "Games" },
   { id: "players", label: "Players" },
   { id: "users", label: "Users" },
+  { id: "ranking", label: "Ranking" },
   { id: "events", label: "Events" },
   { id: "local", label: "Local" },
 ];
@@ -123,7 +125,7 @@ export const AdminPage: React.FC = () => {
       <h1>ADMIN PAGE</h1>
       {/* Tabs Navigation */}
       <div className="bg-secondary-background text-tertiary-text px-6 md:px-8">
-        <div className="flex space-x-2">
+        <div className="flex space-x-2 overflow-x-auto">
           {tabs
             .filter((t) => {
               if (t.id === "local" && process.env.REACT_APP_ENV !== "local") {
@@ -217,6 +219,8 @@ export const AdminPage: React.FC = () => {
       )}
 
       {activeTab === "users" && <Users />}
+
+      {activeTab === "ranking" && <RankingTab />}
 
       {activeTab === "events" && <Events />}
 
