@@ -11,20 +11,23 @@ import { ProfilePicture } from "../player/profile-picture";
 import { useCountUp } from "./use-count-up";
 import { WrappedSlide, WrappedTone } from "./wrapped-story";
 
-const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString("en-US", { month: "long" }));
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+export const MONTHS = Array.from({ length: 12 }, (_, i) =>
+  new Date(2000, i, 1).toLocaleString("en-US", { month: "long" }),
+);
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-const dayString = (time: number) =>
+export const dayString = (time: number) =>
   new Date(time).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
-const shortDate = (time: number) => new Date(time).toLocaleDateString("en-US", { day: "numeric", month: "long" });
-const plural = (count: number, word: string) => `${fmtNum(count)} ${word}${count === 1 ? "" : "s"}`;
-const percent = (value: number) => `${fmtNum(Math.round(value * 100))}%`;
+export const shortDate = (time: number) =>
+  new Date(time).toLocaleDateString("en-US", { day: "numeric", month: "long" });
+export const plural = (count: number, word: string) => `${fmtNum(count)} ${word}${count === 1 ? "" : "s"}`;
+export const percent = (value: number) => `${fmtNum(Math.round(value * 100))}%`;
 
 // ----------------------------------------------------------------------------
 // Building blocks
 // ----------------------------------------------------------------------------
 
-const Rise: React.FC<{ delay?: number; className?: string; children: React.ReactNode }> = ({
+export const Rise: React.FC<{ delay?: number; className?: string; children: React.ReactNode }> = ({
   delay = 0,
   className,
   children,
@@ -34,13 +37,13 @@ const Rise: React.FC<{ delay?: number; className?: string; children: React.React
   </div>
 );
 
-const Kicker: React.FC<{ children: React.ReactNode; delay?: number }> = ({ children, delay = 0 }) => (
+export const Kicker: React.FC<{ children: React.ReactNode; delay?: number }> = ({ children, delay = 0 }) => (
   <Rise delay={delay}>
     <p className="text-sm font-bold uppercase tracking-[0.2em] opacity-80">{children}</p>
   </Rise>
 );
 
-const CountUp: React.FC<{ value: number; delay?: number; digits?: number; signed?: boolean }> = ({
+export const CountUp: React.FC<{ value: number; delay?: number; digits?: number; signed?: boolean }> = ({
   value,
   delay = 0,
   digits = 0,
@@ -50,7 +53,7 @@ const CountUp: React.FC<{ value: number; delay?: number; digits?: number; signed
   return <>{fmtNum(Number(current.toFixed(digits)), { digits, signedPositive: signed })}</>;
 };
 
-const BigNumber: React.FC<{ value: number; delay?: number; signed?: boolean; suffix?: string }> = ({
+export const BigNumber: React.FC<{ value: number; delay?: number; signed?: boolean; suffix?: string }> = ({
   value,
   delay = 200,
   signed,
@@ -72,7 +75,7 @@ const BigNumber: React.FC<{ value: number; delay?: number; signed?: boolean; suf
   );
 };
 
-const PlayerChip: React.FC<{ context: TennisTable; playerId: string; size?: number }> = ({
+export const PlayerChip: React.FC<{ context: TennisTable; playerId: string; size?: number }> = ({
   context,
   playerId,
   size = 40,
@@ -83,12 +86,12 @@ const PlayerChip: React.FC<{ context: TennisTable; playerId: string; size?: numb
   </span>
 );
 
-const Spacer = () => <div className="grow" />;
+export const Spacer = () => <div className="grow" />;
 
-const hourLabel = (hour: number) => `${String(Math.floor(hour)).padStart(2, "0")}:00`;
+export const hourLabel = (hour: number) => `${String(Math.floor(hour)).padStart(2, "0")}:00`;
 
 /** Vertical bars that grow in one after the other. The highlighted bar is solid, the rest are faded. */
-const BarChart: React.FC<{ values: number[]; labels: string[]; highlight: number }> = ({
+export const BarChart: React.FC<{ values: number[]; labels: string[]; highlight: number }> = ({
   values,
   labels,
   highlight,

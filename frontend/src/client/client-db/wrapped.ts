@@ -1,5 +1,6 @@
 import { Achievement, AchievementType } from "./achievements";
 import { Elo } from "./elo";
+import { calculateLeagueWrapped, LeagueWrapped } from "./league-wrapped";
 import { eventsUpTo } from "./event-store/events-up-to";
 import { HallOfFameFactorKey } from "./hall-of-fame";
 import { PairStats } from "./pair-stats";
@@ -238,11 +239,12 @@ export function wrappedYearAt(time: number): number {
   return date.getMonth() === 11 ? date.getFullYear() : date.getFullYear() - 1;
 }
 
-function yearRange(year: number) {
+export function yearRange(year: number) {
   return { start: new Date(year, 0, 1).getTime(), end: new Date(year + 1, 0, 1).getTime() };
 }
 
-function dayKey(time: number): number {
+/** The start of the local day of the time. */
+export function dayKey(time: number): number {
   const date = new Date(time);
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
@@ -359,6 +361,11 @@ export class Wrapped {
       year,
       workerData ?? { winChances: this.computeWinChances(playerId, year), hallOfFame: undefined },
     );
+  }
+
+  /** The Wrapped of the whole league for the year. */
+  getLeagueWrapped(year: number): LeagueWrapped {
+    return calculateLeagueWrapped(this.parent, year);
   }
 
   #calculate(playerId: string, year: number, workerData: WrappedWorkerData): PlayerWrapped {
