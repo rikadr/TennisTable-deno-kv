@@ -140,7 +140,7 @@ const PlayerCard: React.FC<{
     <div className={classNames(faded && "grayscale")}>
       <ProfilePicture playerId={playerId} size={56} shape="circle" border={2} />
     </div>
-    <p className="font-black mt-2 truncate w-full">{context.playerName(playerId)}</p>
+    <p className="font-black mt-2 truncate w-full text-center">{context.playerName(playerId)}</p>
     {lines.map((line) => (
       <p key={line} className="text-xs opacity-80 leading-snug">
         {line}
