@@ -1,22 +1,23 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { wrappedYearAt } from "../../client/client-db/wrapped";
 import { PingPongLoader } from "../../common/ping-loader";
 import { useEventDbContext } from "../../wrappers/event-db-context";
-import { buildLeagueWrappedSlides } from "./league-wrapped-slides";
+import { buildLeagueWrappedSlides, leagueWrappedPath } from "./league-wrapped-slides";
 import { WrappedStory } from "./wrapped-story";
 
 /** The Wrapped of the whole league. */
 export const LeagueWrappedPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const { year: yearParam } = useParams();
   const navigate = useNavigate();
   const context = useEventDbContext();
   const [run, setRun] = useState(0);
 
-  const yearParam = Number(searchParams.get("year"));
-  const year = Number.isInteger(yearParam) && yearParam > 2000 ? yearParam : wrappedYearAt(Date.now());
+  const parsedYear = Number(yearParam);
+  const isValidYear = Number.isInteger(parsedYear) && parsedYear > 2000;
+  const year = isValidYear ? parsedYear : wrappedYearAt(Date.now());
 
-  const onClose = useCallback(() => navigate("/admin"), [navigate]);
+  const onClose = useCallback(() => navigate("/dashboard"), [navigate]);
   const onRestart = useCallback(() => setRun((current) => current + 1), []);
 
   const isReady = context.achievements.isReady;
@@ -28,6 +29,7 @@ export const LeagueWrappedPage: React.FC = () => {
     [isReady, context, year, onClose, onRestart],
   );
 
+  if (!isValidYear) return <Navigate to={leagueWrappedPath(year)} replace />;
   if (!slides) {
     return (
       <div className="fixed inset-0 z-[60] bg-black flex items-center justify-center">
@@ -39,5 +41,5 @@ export const LeagueWrappedPage: React.FC = () => {
       </div>
     );
   }
-  return <WrappedStory key={run} slides={slides} onClose={onClose} />;
+  return <WrappedStory key={`${year}-${run}`} slides={slides} onClose={onClose} />;
 };

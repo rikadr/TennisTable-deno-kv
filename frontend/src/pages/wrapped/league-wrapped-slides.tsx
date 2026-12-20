@@ -24,6 +24,9 @@ import {
 } from "./wrapped-slides";
 import { WrappedSlide, WrappedTone } from "./wrapped-story";
 
+/** The URL of the League Wrapped of the year. */
+export const leagueWrappedPath = (year: number) => `/league-wrapped/${year}`;
+
 type SlideProps = { context: TennisTable; wrapped: LeagueWrapped };
 
 /** A numbered list of players with a value each. The first player is larger. */
@@ -699,13 +702,23 @@ const SummarySlide: React.FC<SlideProps & { onClose: () => void; onRestart: () =
         </Rise>
       </Rise>
       <Spacer />
-      <Rise delay={1_000} className="flex justify-center gap-6 text-sm font-bold">
-        <button type="button" onClick={onRestart} className="underline">
-          Watch again
-        </button>
-        <button type="button" onClick={onClose} className="underline">
-          Back to admin page
-        </button>
+      <Rise delay={1_000} className="flex flex-col gap-3">
+        {wrapped.previousYearGames > 0 && (
+          <Link
+            to={leagueWrappedPath(wrapped.year - 1)}
+            className="w-full py-3 rounded-full font-black text-lg ring-2 ring-current text-center"
+          >
+            See {wrapped.year - 1}
+          </Link>
+        )}
+        <div className="flex justify-center gap-6 text-sm font-bold">
+          <button type="button" onClick={onRestart} className="underline">
+            Watch again
+          </button>
+          <button type="button" onClick={onClose} className="underline">
+            Back to dashboard
+          </button>
+        </div>
       </Rise>
     </>
   );
@@ -721,7 +734,7 @@ const NoGamesSlide: React.FC<{ year: number; onClose: () => void }> = ({ year, o
     </Rise>
     <Spacer />
     <button type="button" onClick={onClose} className="w-full py-3 rounded-full font-black text-lg ring-2 ring-current">
-      Back to admin page
+      Back to dashboard
     </button>
   </>
 );

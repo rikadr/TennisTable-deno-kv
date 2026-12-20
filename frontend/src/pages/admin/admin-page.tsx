@@ -14,6 +14,7 @@ import {
 } from "../../client/client-db/event-store/event-types";
 import { Link, useSearchParams } from "react-router-dom";
 import { wrappedYearAt } from "../../client/client-db/wrapped";
+import { leagueWrappedPath } from "../wrapped/league-wrapped-slides";
 import { GamesPerMonthChart } from "./games-per-month";
 import { GamesPerWeekChart } from "./games-per-week";
 import { TopGamingDays } from "./top-days";
@@ -165,7 +166,7 @@ export const AdminPage: React.FC = () => {
         <>
           <div className="my-6 flex justify-center">
             <Link
-              to={`/admin/wrapped?year=${wrappedYearAt(Date.now())}`}
+              to={leagueWrappedPath(wrappedYearAt(Date.now()))}
               className="px-4 py-2 rounded-lg font-bold bg-secondary-background text-secondary-text hover:opacity-90"
             >
               🎁 League Wrapped {wrappedYearAt(Date.now())}
