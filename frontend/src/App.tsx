@@ -207,14 +207,7 @@ function App() {
                               </RequireAuth>
                             }
                           />
-                          <Route
-                            path="/admin/wrapped"
-                            element={
-                              <RequireAuth>
-                                <LeagueWrappedPage />
-                              </RequireAuth>
-                            }
-                          />
+                          <Route path="/admin/wrapped" element={<LeagueWrappedPage />} />
                           <Route
                             path="/me"
                             element={

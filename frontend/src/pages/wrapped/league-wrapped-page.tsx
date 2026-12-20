@@ -2,12 +2,11 @@ import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { wrappedYearAt } from "../../client/client-db/wrapped";
 import { PingPongLoader } from "../../common/ping-loader";
-import { session } from "../../services/auth";
 import { useEventDbContext } from "../../wrappers/event-db-context";
 import { buildLeagueWrappedSlides } from "./league-wrapped-slides";
 import { WrappedStory } from "./wrapped-story";
 
-/** The Wrapped of the whole league. Only for admins. */
+/** The Wrapped of the whole league. */
 export const LeagueWrappedPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -16,12 +15,11 @@ export const LeagueWrappedPage: React.FC = () => {
 
   const yearParam = Number(searchParams.get("year"));
   const year = Number.isInteger(yearParam) && yearParam > 2000 ? yearParam : wrappedYearAt(Date.now());
-  const isAdmin = session.sessionData?.role === "admin";
 
   const onClose = useCallback(() => navigate("/admin"), [navigate]);
   const onRestart = useCallback(() => setRun((current) => current + 1), []);
 
-  const isReady = isAdmin && context.achievements.isReady;
+  const isReady = context.achievements.isReady;
   const slides = useMemo(
     () =>
       isReady
@@ -30,7 +28,6 @@ export const LeagueWrappedPage: React.FC = () => {
     [isReady, context, year, onClose, onRestart],
   );
 
-  if (!isAdmin) return <div>Not authorized</div>;
   if (!slides) {
     return (
       <div className="fixed inset-0 z-[60] bg-black flex items-center justify-center">

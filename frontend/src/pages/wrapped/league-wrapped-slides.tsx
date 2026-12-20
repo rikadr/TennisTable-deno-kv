@@ -118,45 +118,118 @@ const GamesSlide: React.FC<SlideProps> = ({ wrapped }) => {
   );
 };
 
-const NewPlayersSlide: React.FC<SlideProps> = ({ context, wrapped }) => {
-  const shown = wrapped.newPlayers.slice(0, 15);
-  const first = wrapped.newPlayers[0];
-  return (
-    <>
-      <Kicker>New players</Kicker>
-      <Spacer />
-      <Rise delay={100}>
-        <p className="text-2xl font-bold">The league got</p>
+/** The most cards on a slide. More cards go on the next slide. */
+const CARDS_PER_SLIDE = 6;
+
+const chunk = <T,>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
+const monthYear = (time: number) => new Date(time).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+
+const PlayerCard: React.FC<{
+  context: TennisTable;
+  playerId: string;
+  delay: number;
+  lines: string[];
+  faded?: boolean;
+}> = ({ context, playerId, delay, lines, faded }) => (
+  <div
+    className="animate-wrapped-pop rounded-2xl ring-2 ring-current p-3 flex flex-col items-center text-center min-w-0"
+    style={{ animationDelay: `${delay}ms` }}
+  >
+    <div className={classNames(faded && "grayscale")}>
+      <ProfilePicture playerId={playerId} size={56} shape="circle" border={2} />
+    </div>
+    <p className="font-black mt-2 truncate w-full">{context.playerName(playerId)}</p>
+    {lines.map((line) => (
+      <p key={line} className="text-xs opacity-80 leading-snug">
+        {line}
+      </p>
+    ))}
+  </div>
+);
+
+const CardsSlide: React.FC<{
+  kicker: string;
+  title: string | undefined;
+  children: React.ReactNode;
+}> = ({ kicker, title, children }) => (
+  <>
+    <Kicker>{kicker}</Kicker>
+    {title && (
+      <Rise delay={100} className="mt-2">
+        <p className="text-2xl font-bold">{title}</p>
       </Rise>
-      <BigNumber value={wrapped.newPlayers.length} />
-      <Rise delay={500}>
-        <p className="text-2xl font-bold">{wrapped.newPlayers.length === 1 ? "new player." : "new players."}</p>
-      </Rise>
-      <div className="mt-8 flex flex-wrap gap-3">
-        {shown.map((player, i) => (
-          <div
+    )}
+    <Spacer />
+    <div className="grid grid-cols-2 gap-3">{children}</div>
+    <Spacer />
+  </>
+);
+
+const pageKicker = (name: string, page: number, pages: number) => (pages > 1 ? `${name} · ${page + 1}/${pages}` : name);
+
+function newPlayerSlides(context: TennisTable, wrapped: LeagueWrapped): SlideWithoutTone[] {
+  const pages = chunk(wrapped.newPlayers, CARDS_PER_SLIDE);
+  return pages.map((players, page) => ({
+    id: `new-players-${page}`,
+    content: (
+      <CardsSlide
+        kicker={pageKicker("New players", page, pages.length)}
+        title={page === 0 ? `Welcome to ${plural(wrapped.newPlayers.length, "new player")}!` : undefined}
+      >
+        {players.map((player, i) => (
+          <PlayerCard
             key={player.playerId}
-            className="animate-wrapped-pop"
-            style={{ animationDelay: `${900 + i * 80}ms` }}
-            title={context.playerName(player.playerId)}
-          >
-            <ProfilePicture playerId={player.playerId} size={48} shape="circle" border={2} />
-          </div>
+            context={context}
+            playerId={player.playerId}
+            delay={300 + i * 150}
+            lines={[
+              `First game ${shortDate(player.firstPlayedAt)}`,
+              `${plural(player.games, "game")} · ${percent(player.wins / Math.max(1, player.games))} wins`,
+              `Rating ${fmtNum(Math.round(player.rating))}`,
+            ]}
+          />
         ))}
-        {wrapped.newPlayers.length > shown.length && (
-          <span className="self-center font-bold">+{wrapped.newPlayers.length - shown.length}</span>
-        )}
-      </div>
-      {first && (
-        <Rise delay={2_000} className="mt-6 text-lg">
-          The first new player was <span className="font-black">{context.playerName(first.playerId)}</span>, on{" "}
-          {shortDate(first.firstPlayedAt)}.
-        </Rise>
-      )}
-      <Spacer />
-    </>
-  );
-};
+      </CardsSlide>
+    ),
+  }));
+}
+
+function retiredPlayerSlides(context: TennisTable, wrapped: LeagueWrapped): SlideWithoutTone[] {
+  const pages = chunk(wrapped.retiredPlayers, CARDS_PER_SLIDE);
+  return pages.map((players, page) => ({
+    id: `retired-players-${page}`,
+    content: (
+      <CardsSlide
+        kicker={pageKicker("Retired players", page, pages.length)}
+        title={
+          page === 0
+            ? `${plural(wrapped.retiredPlayers.length, "player")} left the league. Thank you for the games!`
+            : undefined
+        }
+      >
+        {players.map((player, i) => (
+          <PlayerCard
+            key={player.playerId}
+            context={context}
+            playerId={player.playerId}
+            delay={300 + i * 150}
+            faded
+            lines={[
+              `Retired ${shortDate(player.retiredAt)}`,
+              player.games > 0
+                ? `${plural(player.games, "game")} · ${percent(player.wins / player.games)} wins`
+                : "No games",
+              ...(player.firstPlayedAt !== undefined ? [`Played since ${monthYear(player.firstPlayedAt)}`] : []),
+              ...(player.games > 0 ? [`Peak rating ${fmtNum(Math.round(player.peakRating))}`] : []),
+            ]}
+          />
+        ))}
+      </CardsSlide>
+    ),
+  }));
+}
 
 const MostGamesSlide: React.FC<SlideProps> = ({ context, wrapped }) => (
   <>
@@ -596,7 +669,7 @@ const SummarySlide: React.FC<SlideProps & { onClose: () => void; onRestart: () =
     { label: "Games", value: fmtNum(wrapped.games)! },
     { label: "Players", value: fmtNum(wrapped.players)! },
     { label: "New players", value: fmtNum(wrapped.newPlayers.length)! },
-    { label: "Days with games", value: fmtNum(wrapped.daysPlayed)! },
+    { label: "Retired players", value: fmtNum(wrapped.retiredPlayers.length)! },
   ];
   return (
     <>
@@ -671,7 +744,8 @@ export function buildLeagueWrappedSlides(
   const slides: (SlideWithoutTone | false)[] = [
     { id: "intro", content: <IntroSlide {...props} /> },
     { id: "games", content: <GamesSlide {...props} /> },
-    wrapped.newPlayers.length > 0 && { id: "new-players", content: <NewPlayersSlide {...props} /> },
+    ...newPlayerSlides(context, wrapped),
+    ...retiredPlayerSlides(context, wrapped),
     { id: "most-games", content: <MostGamesSlide {...props} /> },
     { id: "winners", content: <WinnersSlide {...props} /> },
     { id: "pairs", content: <PairsSlide {...props} /> },

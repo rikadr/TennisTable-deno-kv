@@ -128,6 +128,60 @@ describe("League Wrapped", () => {
     expect(wrapped.scored.longestSet).toMatchObject({ gameWinner: 14, gameLoser: 12, winner: "b", loser: "a" });
   });
 
+  it("lists the new players with their year", () => {
+    const events = [
+      ...players,
+      gameEvent("a", "b", new Date(2025, 5, 1, 12)),
+      gameEvent("c", "a", new Date(2026, 3, 1, 12)),
+      gameEvent("a", "c", new Date(2026, 3, 2, 12)),
+      gameEvent("c", "b", new Date(2026, 3, 3, 12)),
+    ];
+    const wrapped = new TennisTable({ events }).wrapped.getLeagueWrapped(2026);
+
+    expect(wrapped.newPlayers).toEqual([
+      expect.objectContaining({ playerId: "c", firstPlayedAt: new Date(2026, 3, 1, 12).getTime(), games: 3, wins: 2 }),
+    ]);
+    expect(wrapped.newPlayers[0].rating).toBeGreaterThan(1_000);
+  });
+
+  it("lists the players retired in the year that are still inactive", () => {
+    const deactivate = (stream: string, time: Date): EventType => ({
+      time: time.getTime(),
+      stream,
+      type: EventTypeEnum.PLAYER_DEACTIVATED,
+      data: null,
+    });
+    const reactivate = (stream: string, time: Date): EventType => ({
+      time: time.getTime(),
+      stream,
+      type: EventTypeEnum.PLAYER_REACTIVATED,
+      data: null,
+    });
+    const events = [
+      ...players,
+      gameEvent("a", "b", new Date(2024, 5, 1, 12)),
+      gameEvent("a", "c", new Date(2025, 5, 1, 12)),
+      gameEvent("b", "a", new Date(2026, 1, 1, 12)),
+      deactivate("a", new Date(2026, 2, 1)),
+      deactivate("b", new Date(2025, 2, 1)),
+      deactivate("c", new Date(2026, 2, 1)),
+      reactivate("c", new Date(2026, 3, 1)),
+    ].sort((x, y) => x.time - y.time);
+    const wrapped = new TennisTable({ events }).wrapped.getLeagueWrapped(2026);
+
+    expect(wrapped.retiredPlayers).toEqual([
+      expect.objectContaining({
+        playerId: "a",
+        retiredAt: new Date(2026, 2, 1).getTime(),
+        firstPlayedAt: new Date(2024, 5, 1, 12).getTime(),
+        lastPlayedAt: new Date(2026, 1, 1, 12).getTime(),
+        games: 3,
+        wins: 2,
+      }),
+    ]);
+    expect(wrapped.retiredPlayers[0].peakRating).toBeGreaterThan(1_000);
+  });
+
   it("is empty for a year without games", () => {
     const wrapped = new TennisTable({ events: players }).wrapped.getLeagueWrapped(2026);
 

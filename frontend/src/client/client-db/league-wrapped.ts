@@ -23,6 +23,31 @@ export type LeagueUpset = {
   playedAt: number;
 };
 
+export type LeagueNewPlayer = {
+  playerId: string;
+  firstPlayedAt: number;
+  /** Games in the year. */
+  games: number;
+  /** Wins in the year. */
+  wins: number;
+  /** The rating at the end of the year, or now for the current year. */
+  rating: number;
+};
+
+export type LeagueRetiredPlayer = {
+  playerId: string;
+  retiredAt: number;
+  /** Undefined when the player played no games. */
+  firstPlayedAt: number | undefined;
+  lastPlayedAt: number | undefined;
+  /** Games in the career. */
+  games: number;
+  /** Wins in the career. */
+  wins: number;
+  /** The highest rating in the career. */
+  peakRating: number;
+};
+
 export type LeagueWrapped = {
   year: number;
   games: number;
@@ -31,7 +56,9 @@ export type LeagueWrapped = {
   /** Players with 1 or more games in the year. */
   players: number;
   /** Players with their first game ever in the year, in the order of the first game. */
-  newPlayers: { playerId: string; firstPlayedAt: number }[];
+  newPlayers: LeagueNewPlayer[];
+  /** Players deactivated in the year that are still inactive, in the order of the deactivation. */
+  retiredPlayers: LeagueRetiredPlayer[];
   daysPlayed: number;
   /** Index 0 = January. */
   gamesPerMonth: number[];
@@ -128,14 +155,16 @@ export function calculateLeagueWrapped(parent: TennisTable, year: number): Leagu
   const toValues = (map: Map<string, number>) => [...map].map(([playerId, value]) => ({ playerId, value }));
   const byValue = (a: LeaguePlayerValue, b: LeaguePlayerValue) => b.value - a.value;
 
-  const firstGame = new Map<string, number>();
+  const career = new Map<string, { first: number; last: number; games: number; wins: number }>();
   for (const game of allGames) {
-    for (const id of [game.winner, game.loser]) if (!firstGame.has(id)) firstGame.set(id, game.playedAt);
+    for (const id of [game.winner, game.loser]) {
+      const entry = career.get(id) ?? { first: game.playedAt, last: game.playedAt, games: 0, wins: 0 };
+      entry.last = game.playedAt;
+      entry.games++;
+      if (id === game.winner) entry.wins++;
+      career.set(id, entry);
+    }
   }
-  const newPlayers = [...firstGame]
-    .filter(([, firstPlayedAt]) => inYear(firstPlayedAt))
-    .map(([playerId, firstPlayedAt]) => ({ playerId, firstPlayedAt }))
-    .sort((a, b) => a.firstPlayedAt - b.firstPlayedAt);
 
   const bestWinRate = top(
     [...gamesPerPlayer]
@@ -180,6 +209,7 @@ export function calculateLeagueWrapped(parent: TennisTable, year: number): Leagu
   const elo = new Map<string, number>();
   const gameCount = new Map<string, number>();
   const startElo = new Map<string, number>();
+  const peakElo = new Map<string, number>();
   const isRanked = (id: string) => (gameCount.get(id) ?? 0) >= limit && playersProjector.getPlayer(id)?.active === true;
   const leader = (): string | undefined => {
     let best: { id: string; value: number } | undefined;
@@ -227,11 +257,40 @@ export function calculateLeagueWrapped(parent: TennisTable, year: number): Leagu
     const { winnersNewElo, losersNewElo } = Elo.calculateELO(winnerElo, loserElo);
     elo.set(game.winner, winnersNewElo);
     elo.set(game.loser, losersNewElo);
+    peakElo.set(game.winner, Math.max(peakElo.get(game.winner) ?? Elo.INITIAL_ELO, winnersNewElo));
+    peakElo.set(game.loser, Math.max(peakElo.get(game.loser) ?? Elo.INITIAL_ELO, losersNewElo));
     increment(gameCount, game.winner);
     increment(gameCount, game.loser);
   }
   if (currentDay !== undefined) closeDay();
   else endLeader = leader();
+
+  const newPlayers: LeagueNewPlayer[] = [...career]
+    .filter(([, entry]) => inYear(entry.first))
+    .map(([playerId, entry]) => ({
+      playerId,
+      firstPlayedAt: entry.first,
+      games: gamesPerPlayer.get(playerId) ?? 0,
+      wins: winsPerPlayer.get(playerId) ?? 0,
+      rating: elo.get(playerId) ?? Elo.INITIAL_ELO,
+    }))
+    .sort((a, b) => a.firstPlayedAt - b.firstPlayedAt);
+
+  const retiredPlayers: LeagueRetiredPlayer[] = playersProjector.inactivePlayers
+    .filter((player) => player.retiredAt !== undefined && inYear(player.retiredAt))
+    .map((player) => {
+      const entry = career.get(player.id);
+      return {
+        playerId: player.id,
+        retiredAt: player.retiredAt!,
+        firstPlayedAt: entry?.first,
+        lastPlayedAt: entry?.last,
+        games: entry?.games ?? 0,
+        wins: entry?.wins ?? 0,
+        peakRating: peakElo.get(player.id) ?? Elo.INITIAL_ELO,
+      };
+    })
+    .sort((a, b) => a.retiredAt - b.retiredAt);
 
   const ratingClimbers = top(
     [...startElo].map(([playerId, value]) => {
@@ -328,6 +387,7 @@ export function calculateLeagueWrapped(parent: TennisTable, year: number): Leagu
     previousYearGames,
     players: gamesPerPlayer.size,
     newPlayers,
+    retiredPlayers,
     daysPlayed: gamesPerDay.size,
     gamesPerMonth,
     gamesPerWeekday,
