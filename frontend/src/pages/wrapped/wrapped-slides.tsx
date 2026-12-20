@@ -98,19 +98,27 @@ export const BarChart: React.FC<{ values: number[]; labels: string[]; highlight:
 }) => {
   const max = Math.max(1, ...values);
   return (
-    <div className="flex items-end gap-1 h-32 mt-6" aria-hidden>
-      {values.map((count, i) => (
-        <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+    <div className="mt-6" aria-hidden>
+      {/* The bars have their own area, so the height of a bar is a part of that area only, not of the labels */}
+      <div className="flex items-end gap-1 h-28">
+        {values.map((count, i) => (
           <div
+            key={i}
             className={classNames(
-              "w-full rounded-t-md bg-current animate-wrapped-grow-y origin-bottom",
+              "flex-1 rounded-t-md bg-current animate-wrapped-grow-y origin-bottom",
               i !== highlight && "opacity-40",
             )}
             style={{ height: `${(count / max) * 100}%`, animationDelay: `${500 + i * 60}ms` }}
           />
-          <span className="text-[10px] font-bold">{labels[i]}</span>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div className="flex gap-1 mt-1">
+        {labels.map((label, i) => (
+          <span key={i} className="flex-1 text-center text-[10px] font-bold">
+            {label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 };
