@@ -1,7 +1,7 @@
 import React from "react";
 import ConfettiExplosion from "react-confetti-explosion";
 import { Link } from "react-router-dom";
-import { LeagueWrapped, LeaguePlayerValue } from "../../client/client-db/league-wrapped";
+import { DEFAULT_GAME_DURATION, LeagueWrapped, LeaguePlayerValue } from "../../client/client-db/league-wrapped";
 import { TennisTable } from "../../client/client-db/tennis-table";
 import { maxIndex } from "../../client/client-db/wrapped";
 import { classNames } from "../../common/class-names";
@@ -503,56 +503,120 @@ const HoursSlide: React.FC<SlideProps> = ({ wrapped }) => {
 const PointsSlide: React.FC<SlideProps> = ({ context, wrapped }) => {
   const { scored } = wrapped;
   const longest = scored.longestSet;
+  const hasPoints = scored.pointGames > 0;
+  // Games without a recorded score count as the average of the games with one
+  const pointsEstimated = scored.pointGames < wrapped.games;
+  const setsEstimated = scored.games < wrapped.games;
+  const isEstimated = hasPoints ? pointsEstimated : setsEstimated;
   return (
     <>
       <Kicker>Point by point</Kicker>
       <Spacer />
-      {scored.points > 0 ? (
-        <>
-          <Rise delay={100}>
-            <p className="text-2xl font-bold">The league played</p>
-          </Rise>
-          <BigNumber value={scored.points} />
-          <Rise delay={500}>
-            <p className="text-2xl font-bold">points.</p>
-          </Rise>
-        </>
-      ) : (
-        <>
-          <Rise delay={100}>
-            <p className="text-2xl font-bold">The league played</p>
-          </Rise>
-          <BigNumber value={scored.sets} />
-          <Rise delay={500}>
-            <p className="text-2xl font-bold">sets.</p>
-          </Rise>
-        </>
-      )}
+      <Rise delay={100}>
+        <p className="text-2xl font-bold">The league played {isEstimated ? "about" : ""}</p>
+      </Rise>
+      <BigNumber value={Math.round(hasPoints ? scored.estimatedPoints : scored.estimatedSets)} />
+      <Rise delay={500}>
+        <p className="text-2xl font-bold">{hasPoints ? "points." : "sets."}</p>
+      </Rise>
       <Rise delay={1_200} className="mt-8 grid grid-cols-2 gap-3">
+        {hasPoints && (
+          <div className="rounded-2xl ring-2 ring-current p-3">
+            <p className="text-3xl font-black">
+              {setsEstimated && "~"}
+              {fmtNum(Math.round(scored.estimatedSets))}
+            </p>
+            <p className="text-sm">sets</p>
+          </div>
+        )}
         <div className="rounded-2xl ring-2 ring-current p-3">
-          <p className="text-3xl font-black">{fmtNum(scored.games)}</p>
-          <p className="text-sm">games with a score ({percent(scored.games / wrapped.games)})</p>
-        </div>
-        <div className="rounded-2xl ring-2 ring-current p-3">
-          <p className="text-3xl font-black">{fmtNum(scored.sets)}</p>
-          <p className="text-sm">sets</p>
-        </div>
-        <div className="rounded-2xl ring-2 ring-current p-3 col-span-2">
           <p className="text-3xl font-black">{fmtNum(scored.comebacks)}</p>
           <p className="text-sm">wins after a lost first set</p>
         </div>
+        {isEstimated && (
+          <p className="col-span-2 text-sm opacity-80">
+            {hasPoints
+              ? `The points of ${fmtNum(scored.pointGames)} of ${plural(wrapped.games, "game")} are recorded (${percent(scored.pointGames / wrapped.games)}). The app estimates the other games from the average: ${fmtNum(Math.round(scored.points / scored.pointGames))} points for each game.`
+              : `The sets of ${fmtNum(scored.games)} of ${plural(wrapped.games, "game")} are recorded. The app estimates the other games from the average.`}
+          </p>
+        )}
       </Rise>
       {longest && (
         <Rise delay={1_800} className="mt-4 rounded-2xl ring-2 ring-current p-3">
           <p className="text-xs font-bold uppercase tracking-widest opacity-80">The longest set</p>
           <p className="text-3xl font-black tabular-nums">
-            {longest.gameWinner}–{longest.gameLoser}
+            {Math.max(longest.gameWinner, longest.gameLoser)}–{Math.min(longest.gameWinner, longest.gameLoser)}
           </p>
           <p className="text-sm">
             {context.playerName(longest.winner)} vs {context.playerName(longest.loser)}, {shortDate(longest.playedAt)}
           </p>
         </Rise>
       )}
+      <Spacer />
+    </>
+  );
+};
+
+const HOUR = 60 * 60 * 1_000;
+
+/** "2 days and 5 hours", "5 hours and 12 minutes" or "12 minutes". */
+const durationText = (ms: number) => {
+  const minutes = Math.round(ms / 60_000);
+  const days = Math.floor(minutes / (24 * 60));
+  const hours = Math.floor((minutes % (24 * 60)) / 60);
+  const rest = minutes % 60;
+  if (days > 0) return hours > 0 ? `${plural(days, "day")} and ${plural(hours, "hour")}` : plural(days, "day");
+  if (hours > 0) return rest > 0 ? `${plural(hours, "hour")} and ${plural(rest, "minute")}` : plural(hours, "hour");
+  return plural(rest, "minute");
+};
+
+/** "10:39": minutes and seconds. */
+const minutesText = (ms: number) => {
+  const totalSeconds = Math.round(ms / 1_000);
+  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
+};
+
+const TableTimeSlide: React.FC<SlideProps> = ({ context, wrapped }) => {
+  const { tableTime } = wrapped;
+  const hours = tableTime.total / HOUR;
+  const isMeasured = tableTime.timedGames === wrapped.games;
+  return (
+    <>
+      <Kicker>Time at the table</Kicker>
+      <Spacer />
+      <Rise delay={100}>
+        <p className="text-2xl font-bold">The table was in use for {isMeasured ? "" : "about"}</p>
+      </Rise>
+      <BigNumber value={Math.round(hours)} />
+      <Rise delay={500}>
+        <p className="text-2xl font-bold">hours.</p>
+        <p className="text-lg mt-1">That is {durationText(tableTime.total)} without a break.</p>
+      </Rise>
+      <Rise delay={1_200} className="mt-8 grid grid-cols-2 gap-3">
+        <div className="rounded-2xl ring-2 ring-current p-3">
+          <p className="text-3xl font-black tabular-nums">{fmtNum(hours / 7.5, { digits: 1 })}</p>
+          <p className="text-sm">work days of 7.5 hours</p>
+        </div>
+        <div className="rounded-2xl ring-2 ring-current p-3">
+          <p className="text-3xl font-black tabular-nums">{minutesText(tableTime.averageGame)}</p>
+          <p className="text-sm">minutes for each game</p>
+        </div>
+      </Rise>
+      {tableTime.longestGame && (
+        <Rise delay={1_800} className="mt-4 rounded-2xl ring-2 ring-current p-3">
+          <p className="text-xs font-bold uppercase tracking-widest opacity-80">The longest tracked game</p>
+          <p className="text-3xl font-black tabular-nums">{minutesText(tableTime.longestGame.duration)} minutes</p>
+          <p className="text-sm">
+            {context.playerName(tableTime.longestGame.winner)} vs {context.playerName(tableTime.longestGame.loser)},{" "}
+            {shortDate(tableTime.longestGame.playedAt)}
+          </p>
+        </Rise>
+      )}
+      <Rise delay={2_200} className="mt-4 text-sm opacity-80">
+        {tableTime.timedGames > 0
+          ? `The time of ${fmtNum(tableTime.timedGames)} of ${plural(wrapped.games, "game")} is tracked. The app estimates the other games from the time of each point, each set or each game.`
+          : `No game has a tracked time. The app estimates ${Math.round(DEFAULT_GAME_DURATION / 60_000)} minutes for each game.`}
+      </Rise>
       <Spacer />
     </>
   );
@@ -772,6 +836,7 @@ export function buildLeagueWrappedSlides(
     { id: "time", content: <TimeSlide {...props} /> },
     { id: "hours", content: <HoursSlide {...props} /> },
     wrapped.scored.games > 0 && { id: "points", content: <PointsSlide {...props} /> },
+    { id: "table-time", content: <TableTimeSlide {...props} /> },
     !!wrapped.achievements &&
       wrapped.achievements.total > 0 && { id: "achievements", content: <AchievementsSlide {...props} /> },
     (wrapped.tournaments.length > 0 || wrapped.seasons.length > 0) && {

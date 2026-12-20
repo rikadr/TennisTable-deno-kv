@@ -1,5 +1,6 @@
 import { AchievementType } from "./achievements";
 import { Elo } from "./elo";
+import { Game } from "./event-store/projectors/games-projector";
 import { TennisTable } from "./tennis-table";
 import { dayKey, PREDICTION_MIN_GAMES, TWIN_MIN_GAMES, UPSET_WIN_CHANCE, yearRange } from "./wrapped";
 
@@ -48,6 +49,17 @@ export type LeagueRetiredPlayer = {
   peakRating: number;
 };
 
+export type LeagueTableTime = {
+  /** The estimated time of all games of the year, in milliseconds. */
+  total: number;
+  /** Games with a tracked time. Their time is measured, the time of the other games is estimated. */
+  timedGames: number;
+  /** The average time of a game, in milliseconds. */
+  averageGame: number;
+  /** The longest tracked game. */
+  longestGame: { winner: string; loser: string; duration: number; playedAt: number } | undefined;
+};
+
 export type LeagueWrapped = {
   year: number;
   games: number;
@@ -89,14 +101,24 @@ export type LeagueWrapped = {
   /** The player at rank 1 at the end of the year, or now for the current year. */
   endLeader: string | undefined;
   scored: {
+    /** Games with a score: the sets are known. */
     games: number;
+    /** Games with the points of each set. */
+    pointGames: number;
+    /** The recorded sets. */
     sets: number;
+    /** The recorded points. */
     points: number;
+    /** The sets of all games. Games without a score count as the average of the games with one. */
+    estimatedSets: number;
+    /** The points of all games. Games without points count as the average of the games with points. */
+    estimatedPoints: number;
     /** Wins after a loss of the first set. */
     comebacks: number;
     /** The set with the most points. */
     longestSet: { gameWinner: number; gameLoser: number; winner: string; loser: string; playedAt: number } | undefined;
   };
+  tableTime: LeagueTableTime;
   achievements:
     | {
         total: number;
@@ -113,6 +135,25 @@ export type LeagueWrapped = {
   tournaments: { id: string; name: string; startDate: number; players: number; winner: string | undefined }[];
   seasons: { start: number; end: number; players: number; winner: string | undefined }[];
 };
+
+/** The time of a game when no game has a tracked time. */
+export const DEFAULT_GAME_DURATION = 10 * 60 * 1_000;
+/** Tracked games shorter or longer than this are left out, because the tracking was not stopped or not correct. */
+const MIN_TRACKED_DURATION = 60 * 1_000;
+const MAX_TRACKED_DURATION = 60 * 60 * 1_000;
+
+/** The tracked time of the game in milliseconds, or undefined when the game has no usable tracked time. */
+function trackedDuration(game: Game): number | undefined {
+  const tracking = game.score?.tracking;
+  if (!tracking) return undefined;
+  const tenths = tracking.pointDeltas.flat().reduce((sum, delta) => sum + delta, 0) + tracking.endedAfter;
+  const duration = tenths * 100;
+  return duration >= MIN_TRACKED_DURATION && duration <= MAX_TRACKED_DURATION ? duration : undefined;
+}
+
+const pointsOf = (game: Game) =>
+  (game.score?.setPoints ?? []).reduce((sum, set) => sum + set.gameWinner + set.gameLoser, 0);
+const setsOf = (game: Game) => (game.score ? game.score.setsWon.gameWinner + game.score.setsWon.gameLoser : 0);
 
 const top = <T>(items: T[], compare: (a: T, b: T) => number, count: number) => [...items].sort(compare).slice(0, count);
 
@@ -302,12 +343,22 @@ export function calculateLeagueWrapped(parent: TennisTable, year: number): Leagu
   ).filter((climber) => climber.change > 0);
 
   // Sets and points
-  const scored: LeagueWrapped["scored"] = { games: 0, sets: 0, points: 0, comebacks: 0, longestSet: undefined };
+  const scored: LeagueWrapped["scored"] = {
+    games: 0,
+    pointGames: 0,
+    sets: 0,
+    points: 0,
+    estimatedSets: 0,
+    estimatedPoints: 0,
+    comebacks: 0,
+    longestSet: undefined,
+  };
   for (const game of games) {
     if (!game.score) continue;
     scored.games++;
     scored.sets += game.score.setsWon.gameWinner + game.score.setsWon.gameLoser;
     const setPoints = game.score.setPoints ?? [];
+    if (setPoints.length > 0) scored.pointGames++;
     for (const set of setPoints) {
       scored.points += set.gameWinner + set.gameLoser;
       const total = set.gameWinner + set.gameLoser;
@@ -318,6 +369,50 @@ export function calculateLeagueWrapped(parent: TennisTable, year: number): Leagu
     }
     if (setPoints.length > 1 && setPoints[0].gameLoser > setPoints[0].gameWinner) scored.comebacks++;
   }
+
+  const estimate = (recorded: number, recordedGames: number) =>
+    recordedGames > 0 ? recorded + (recorded / recordedGames) * (games.length - recordedGames) : 0;
+  scored.estimatedSets = estimate(scored.sets, scored.games);
+  scored.estimatedPoints = estimate(scored.points, scored.pointGames);
+
+  // Time at the table. Tracked games give the time of each point. The other games are estimated from them
+  let trackedTime = 0;
+  let trackedPoints = 0;
+  let trackedSets = 0;
+  const durations: number[] = [];
+  let longestGame: LeagueTableTime["longestGame"];
+  const untimedGames: Game[] = [];
+  for (const game of games) {
+    const duration = trackedDuration(game);
+    if (duration === undefined) {
+      untimedGames.push(game);
+      continue;
+    }
+    durations.push(duration);
+    trackedTime += duration;
+    trackedPoints += pointsOf(game);
+    trackedSets += setsOf(game);
+    if (!longestGame || duration > longestGame.duration) {
+      longestGame = { winner: game.winner, loser: game.loser, duration, playedAt: game.playedAt };
+    }
+  }
+  const averageGame = durations.length > 0 ? trackedTime / durations.length : DEFAULT_GAME_DURATION;
+  const timePerPoint = trackedPoints > 0 ? trackedTime / trackedPoints : undefined;
+  const timePerSet = trackedSets > 0 ? trackedTime / trackedSets : undefined;
+  let total = trackedTime;
+  for (const game of untimedGames) {
+    const points = pointsOf(game);
+    const sets = setsOf(game);
+    if (points > 0 && timePerPoint !== undefined) total += points * timePerPoint;
+    else if (sets > 0 && timePerSet !== undefined) total += sets * timePerSet;
+    else total += averageGame;
+  }
+  const tableTime: LeagueTableTime = {
+    total,
+    timedGames: durations.length,
+    averageGame: games.length > 0 ? total / games.length : 0,
+    longestGame,
+  };
 
   // Achievements
   let achievements: LeagueWrapped["achievements"];
@@ -409,6 +504,7 @@ export function calculateLeagueWrapped(parent: TennisTable, year: number): Leagu
     leaders: top(toValues(leaderDays), byValue, leaderDays.size),
     endLeader,
     scored,
+    tableTime,
     achievements,
     tournaments,
     seasons,

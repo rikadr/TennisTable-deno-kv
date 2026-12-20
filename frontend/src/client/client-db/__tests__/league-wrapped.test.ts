@@ -1,5 +1,6 @@
 import { TennisTable } from "../tennis-table";
 import { EventType, EventTypeEnum } from "../event-store/event-types";
+import { DEFAULT_GAME_DURATION } from "../league-wrapped";
 
 function playerEvent(stream: string, name: string): EventType {
   return { time: 1, stream, type: EventTypeEnum.PLAYER_CREATED, data: { name } };
@@ -180,6 +181,81 @@ describe("League Wrapped", () => {
       }),
     ]);
     expect(wrapped.retiredPlayers[0].peakRating).toBeGreaterThan(1_000);
+  });
+
+  it("estimates the sets and points of games without a score from the average", () => {
+    const first = gameEvent("a", "b", new Date(2026, 5, 1, 12));
+    const second = gameEvent("a", "b", new Date(2026, 5, 2, 12));
+    const events = [
+      ...players,
+      first,
+      scoreEvent(first.stream, [
+        { gameWinner: 11, gameLoser: 5 },
+        { gameWinner: 11, gameLoser: 7 },
+      ]),
+      second,
+      gameEvent("b", "a", new Date(2026, 5, 3, 12)),
+      gameEvent("b", "a", new Date(2026, 5, 4, 12)),
+    ];
+    const wrapped = new TennisTable({ events }).wrapped.getLeagueWrapped(2026);
+
+    expect(wrapped.scored.points).toBe(34);
+    expect(wrapped.scored.pointGames).toBe(1);
+    expect(wrapped.scored.estimatedPoints).toBe(34 * 4);
+    expect(wrapped.scored.estimatedSets).toBe(2 * 4);
+  });
+
+  it("measures the time of tracked games and estimates the other games from the time of each point", () => {
+    const tracked = gameEvent("a", "b", new Date(2026, 5, 1, 12));
+    const scored = gameEvent("a", "b", new Date(2026, 5, 2, 12));
+    const unscored = gameEvent("b", "a", new Date(2026, 5, 3, 12));
+    const setPoints = [
+      { gameWinner: 11, gameLoser: 9 },
+      { gameWinner: 11, gameLoser: 9 },
+    ];
+    // 40 points of 10 seconds each, and 20 seconds to the end
+    const trackedScore = scoreEvent(tracked.stream, setPoints);
+    if (trackedScore.type !== EventTypeEnum.GAME_SCORE) throw new Error("Not a score");
+    trackedScore.data.pointSequences = ["W".repeat(11) + "L".repeat(9), "W".repeat(11) + "L".repeat(9)];
+    trackedScore.data.tracking = {
+      version: 1,
+      source: "track-game",
+      startedAt: 0,
+      pointDeltas: [new Array(20).fill(100), new Array(20).fill(100)],
+      endedAfter: 200,
+      firstServers: "WW",
+      corrections: 0,
+    };
+    const events = [
+      ...players,
+      tracked,
+      trackedScore,
+      scored,
+      scoreEvent(scored.stream, [
+        { gameWinner: 11, gameLoser: 0 },
+        { gameWinner: 11, gameLoser: 0 },
+      ]),
+      unscored,
+    ];
+    const wrapped = new TennisTable({ events }).wrapped.getLeagueWrapped(2026);
+    const trackedTime = 420_000;
+    const perPoint = trackedTime / 40;
+
+    expect(wrapped.tableTime.timedGames).toBe(1);
+    expect(wrapped.tableTime.longestGame?.duration).toBe(trackedTime);
+    expect(wrapped.tableTime.total).toBeCloseTo(trackedTime + 22 * perPoint + trackedTime);
+  });
+
+  it("uses a default time for each game when no game is tracked", () => {
+    const events = [
+      ...players,
+      gameEvent("a", "b", new Date(2026, 5, 1, 12)),
+      gameEvent("a", "b", new Date(2026, 5, 2, 12)),
+    ];
+    const wrapped = new TennisTable({ events }).wrapped.getLeagueWrapped(2026);
+
+    expect(wrapped.tableTime.timedGames).toBe(0);
+    expect(wrapped.tableTime.total).toBe(2 * DEFAULT_GAME_DURATION);
   });
 
   it("is empty for a year without games", () => {
