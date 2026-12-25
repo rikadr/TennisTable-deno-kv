@@ -1834,6 +1834,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
       text(
         "A season runs on a schedule. Each season has its own leaderboard, podium, graph and player pages, and there is an achievement for a season win. If 2 players have equal points, the player with more games wins.",
       ),
+      text("When a season ends, the dashboard shows the winner for 1 week."),
       text(
         "An all-time rating becomes stable at the top. A player who joined last month cannot pass a player with 600 games. A season is short enough to enter and to win.",
       ),
