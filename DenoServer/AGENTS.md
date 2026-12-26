@@ -32,9 +32,8 @@ The backend is the "Vault". It is a **Thin Server** designed to be simple, fast,
   filters on it. A query without that filter reads another office's data.
 
 ## Tenants
-- Every API route exists two times. `/t/:slug/...` finds the tenant in the
-  `tenants` table. The same route without the prefix uses the `CLIENT` env var.
-  The frontends that are built for one client use the second form.
+- Every API route starts with `/t/:slug`. The slug finds the tenant in the
+  `tenants` table.
 - `tenant/tenant.ts` sets `context.state.db` and `context.state.tenantId` before
   the handler runs. Use only `context.state.db` in a handler. Use `dbFor()` only
   outside a request, for example in a cron job.
@@ -56,7 +55,7 @@ The backend is the "Vault". It is a **Thin Server** designed to be simple, fast,
   when you add a route that reads or writes data of a tenant.
 
 ### 3. Modifying the API
-- **Routes:** Add new routes in the relevant subfolder (e.g., `user/user.routes.ts`) and register them in `createApi()` in `app.ts`.
+- **Routes:** Add new routes in the relevant subfolder (e.g., `user/user.routes.ts`) and register them in `app.ts`.
 - **Events:** If adding new event types that the server needs to validate (rare), check `event-store/`. Generally, the server treats events as opaque payloads to store and broadcast.
 
 ## Tech Stack

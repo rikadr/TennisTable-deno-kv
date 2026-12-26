@@ -9,8 +9,7 @@ export type TenantConfig = {
 };
 
 /**
- * The tenant that this page shows. Undefined in a build for one client
- * (REACT_APP_CLIENT is set), where the server knows the tenant.
+ * The tenant that this page shows. TenantGate sets it before the app renders.
  * A web worker has its own copy of this module, see createModernWorker.
  */
 let currentTenant: TenantConfig | undefined;

@@ -52,10 +52,9 @@ table, conform it to those rules.
 
 ### Tenants
 
-One build can serve all tenants. The first part of the path is the tenant, for
+One site serves all tenants. The first part of the path is the tenant, for
 example `/optio/dashboard`. `TenantGate` loads its configuration before the app
-renders. When `REACT_APP_CLIENT` is set, the build serves one client and the
-path has no tenant.
+renders. Locally, use `/local` or `/guest`.
 
 - **API calls:** use `apiUrl("/events")`. Do not read
   `REACT_APP_API_BASE_URL` in a component.

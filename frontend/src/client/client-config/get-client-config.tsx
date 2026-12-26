@@ -18,7 +18,7 @@ export enum Theme {
 }
 
 export abstract class ClientConfig {
-  id: string | undefined;
+  id?: string;
   name: string;
   theme: Theme;
   logo: React.ReactElement;
@@ -49,8 +49,8 @@ export abstract class ClientConfig {
 }
 
 /** The look that is in the code, for example the logo. A tenant without its own look gets the guest look. */
-function createClient(name: string | undefined): ClientConfig {
-  switch (name) {
+function createClient(slug: string): ClientConfig {
+  switch (slug) {
     case "local":
       return new LocalDevClient();
     case "optio":
@@ -68,7 +68,7 @@ function createClient(name: string | undefined): ClientConfig {
 export function getClientConfig(): ClientConfig {
   const tenant = getTenant();
   if (!tenant) {
-    return createClient(process.env.REACT_APP_CLIENT);
+    return new GuestClient();
   }
 
   const { slug, name, title, favicon, gameLimitForRanked } = tenant;

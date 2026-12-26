@@ -42,6 +42,27 @@ const list = (...items: string[]): ChangelogBlock => ({ kind: "list", items });
  */
 export const CHANGELOG_POSTS: ChangelogPost[] = [
   {
+    slug: "one-site-for-all-offices",
+    title: "One site for all offices, at a new address",
+    date: "2026-12-26",
+    tags: ["technical"],
+    summary:
+      "The app has a new address: `officepong.vercel.app`. All offices use the same site, and each office has its own path.",
+    body: [
+      text(
+        "The first part of the path is the office, for example `officepong.vercel.app/optio`. The old addresses and the links to them send you to the new address.",
+      ),
+      list(
+        "Log in again if you have a user.",
+        "Select your theme again on the settings page if you changed it.",
+        "If you installed the app on your phone, install it again from the new address.",
+      ),
+      text(
+        "Before this change, each office had its own site and its own server. Now one site and one server serve all offices. The server finds the office in each request, and reads only the data of that office. A new office does not need a new deployment.",
+      ),
+    ],
+  },
+  {
     slug: "wrapped-2026",
     title: "Wrapped 2026: a summary of your year",
     date: "2026-12-07",
