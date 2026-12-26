@@ -70,7 +70,7 @@ describe("PlatformPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled());
     expect(fetchMock.mock.lastCall[0]).toBe("http://localhost:8000/platform/tenants/1");
-    expect(JSON.parse(fetchMock.mock.lastCall[1].body)).toMatchObject({ slug: "acme", status: "suspended" });
+    expect(JSON.parse(fetchMock.mock.lastCall[1].body)).toEqual({ status: "suspended" });
     confirm.mockRestore();
   });
 });

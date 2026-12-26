@@ -55,8 +55,8 @@ export const platformApi = {
   createOffice(office: OfficeFields & Credentials & { slug: string }) {
     return request("POST", "/tenants", office);
   },
-  updateOffice({ id, ...office }: Office) {
-    return request("PUT", `/tenants/${id}`, office);
+  updateOffice({ id, ...changes }: Pick<Office, "id"> & Partial<OfficeFields & Pick<Office, "status">>) {
+    return request("PATCH", `/tenants/${id}`, changes);
   },
   setAdmin(id: string, credentials: Credentials) {
     return request<void>("PUT", `/tenants/${id}/admin`, credentials);
