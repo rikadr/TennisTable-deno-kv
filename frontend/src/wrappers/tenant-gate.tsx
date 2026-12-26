@@ -4,7 +4,7 @@ import { saveRecentTenant } from "../client/tenant/recent-tenants";
 import { isValidSlug, setTenant, slugFromPath, TenantConfig } from "../client/tenant/tenant";
 import { PingPongLoader } from "../common/ping-loader";
 import { queryClient } from "../common/query-client";
-import { ONE_SECOND } from "../common/time-in-ms";
+import { ONE_MINUTE, ONE_SECOND } from "../common/time-in-ms";
 import { LandingPage } from "../pages/landing/landing-page";
 
 type TenantResult = { status: "ok"; tenant: TenantConfig } | { status: "not-found" } | { status: "suspended" };
@@ -49,7 +49,11 @@ const TenantLoader: React.FC<{ slug: string; children: React.ReactNode }> = ({ s
       // a click. The built-in retry stops in a background tab, but the interval does not.
       retry: false,
       networkMode: "always",
-      refetchInterval: (query) => (query.state.status === "error" ? 3 * ONE_SECOND : false),
+      refetchInterval: ({ state }) => {
+        if (state.status === "error") return 3 * ONE_SECOND;
+        // An office can be active again, and a proxy can answer 404 during a deployment.
+        return state.data && state.data.status !== "ok" ? ONE_MINUTE : false;
+      },
       refetchIntervalInBackground: true,
     },
     queryClient,

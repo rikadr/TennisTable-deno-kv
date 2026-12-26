@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { queryClient } from "../common/query-client";
 import { getTenant, setTenant } from "../client/tenant/tenant";
+import { ONE_MINUTE } from "../common/time-in-ms";
 import { TenantGate } from "./tenant-gate";
 
 jest.mock("../common/ping-loader", () => ({ PingPongLoader: () => <p>Loading</p> }));
@@ -64,6 +65,21 @@ describe("TenantGate", () => {
     fetchMock.mockReturnValue(answer(status));
     open(path);
     expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it.each([404, 403])("opens the app without a click when a %s answer was temporary", async (status) => {
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockReturnValueOnce(answer(status)).mockReturnValue(answer(200, tenant));
+      open("/optio");
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      act(() => {
+        jest.advanceTimersByTime(ONE_MINUTE);
+      });
+      expect(await screen.findByText("App of Optio")).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("does not send an invalid slug to the server", async () => {
