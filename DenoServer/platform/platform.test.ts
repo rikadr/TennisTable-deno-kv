@@ -59,7 +59,7 @@ Deno.test({
       for (const wrong of [admin, undefined, "x"]) {
         assertEquals((await request("GET", "/platform/tenants", { token: wrong })).status, 401);
         assertEquals((await request("POST", "/platform/tenants", { token: wrong, body: office })).status, 401);
-        assertEquals((await request("PUT", `/platform/tenants/${id}`, { token: wrong, body: office })).status, 401);
+        assertEquals((await request("PATCH", `/platform/tenants/${id}`, { token: wrong, body: office })).status, 401);
         assertEquals(
           (await request("PUT", `/platform/tenants/${id}/admin`, { token: wrong, body: office })).status,
           401,
@@ -83,17 +83,16 @@ Deno.test({
     });
 
     await t.step("changes and suspends an office at once", async () => {
-      const update = (changes: object) =>
-        request("PUT", `/platform/tenants/${id}`, { token, body: { ...office, status: "active", ...changes } });
+      const update = (changes: object) => request("PATCH", `/platform/tenants/${id}`, { token, body: changes });
 
       assertEquals((await update({ name: "New name", slug: "other" })).status, 200);
       assertEquals((await request("GET", "/t/acme/config")).body.name, "New name");
       assertEquals((await update({ status: "suspended" })).status, 200);
       assertEquals((await request("GET", "/t/acme/config")).status, 403);
       assertEquals((await update({ status: "closed" })).status, 400);
-      assertEquals((await update({})).status, 200);
+      assertEquals((await update({ status: "active" })).status, 200);
       assertEquals((await request("GET", "/t/acme/config")).status, 200);
-      assertEquals((await request("PUT", "/platform/tenants/none", { token, body: office })).status, 404);
+      assertEquals((await request("PATCH", "/platform/tenants/none", { token, body: office })).status, 404);
     });
 
     await t.step("sets a new password for an admin", async () => {

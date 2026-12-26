@@ -4,7 +4,7 @@ import { classNames } from "../../common/class-names";
 import { ErrorText, Field } from "../../common/form-field";
 import { LoadingButton } from "../../common/loading-button";
 import { queryClient } from "../../common/query-client";
-import { OfficeFieldInputs, readOfficeFields, readText } from "./office-fields";
+import { changedFields, OfficeFieldInputs, readOfficeFields, readText } from "./office-fields";
 import { Credentials, LoginNeededError, Office, platformApi } from "./platform-api";
 
 const OFFICES_KEY = ["platform-offices"];
@@ -149,6 +149,8 @@ const CreateOffice: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
   const [open, setOpen] = useState<"edit" | "admin">();
+  // The office when the form opened. The list can load again while the form is open.
+  const [loaded, setLoaded] = useState(office);
   const isActive = office.status === "active";
   const close = () => setOpen(undefined);
 
@@ -165,6 +167,7 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
 
   const toggle = (part: "edit" | "admin") => {
     clearErrors();
+    setLoaded(office);
     setOpen(open === part ? undefined : part);
   };
 
@@ -223,7 +226,7 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
               return;
             }
             clearErrors();
-            update.mutate({ ...office, status: isActive ? "suspended" : "active" });
+            update.mutate({ id: office.id, status: isActive ? "suspended" : "active" });
           }}
         >
           {isActive ? "Suspend" : "Activate"}
@@ -237,10 +240,10 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
           onSubmit={(event) => {
             event.preventDefault();
             clearErrors();
-            update.mutate({ ...office, ...readOfficeFields(event.currentTarget) });
+            update.mutate({ id: office.id, ...changedFields(loaded, readOfficeFields(event.currentTarget)) });
           }}
         >
-          <OfficeFieldInputs office={office} />
+          <OfficeFieldInputs office={loaded} />
           <LoadingButton type="submit" className={buttonClass} loading={update.isPending}>
             Save
           </LoadingButton>

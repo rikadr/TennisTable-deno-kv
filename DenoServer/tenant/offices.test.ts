@@ -42,13 +42,13 @@ Deno.test({
       const player = { username: "player", password: "password" };
       const user = (await request("POST", "/t/settings-office/user/sign-up", { body: player })).body.token;
 
-      assertEquals((await request("PUT", path, { body: settings })).status, 401);
-      assertEquals((await request("PUT", path, { body: settings, token: other })).status, 401);
-      assertEquals((await request("PUT", path, { body: settings, token: user })).status, 403);
+      assertEquals((await request("PATCH", path, { body: settings })).status, 401);
+      assertEquals((await request("PATCH", path, { body: settings, token: other })).status, 401);
+      assertEquals((await request("PATCH", path, { body: settings, token: user })).status, 403);
       assertEquals((await request("GET", path, { token: user })).status, 403);
 
       const body = { ...settings, id: "x", slug: "x", status: "suspended" };
-      assertEquals((await request("PUT", path, { body, token })).status, 200);
+      assertEquals((await request("PATCH", path, { body, token })).status, 200);
       assertEquals((await request("GET", path, { token })).body, settings);
       const config = await request("GET", "/t/settings-office/config");
       assertEquals(config.body, { slug: "settings-office", ...settings });
@@ -62,16 +62,18 @@ Deno.test({
           body: { username: "boss", password: "password" },
         })
       ).body;
-      const settings = (await request("GET", path, { token })).body;
-      const save = (theme: string) => request("PUT", path, { body: { ...settings, theme }, token });
+      const { theme: _theme, ...others } = (await request("GET", path, { token })).body;
+      const save = (theme: string) => request("PATCH", path, { body: { theme }, token });
 
       assertEquals((await save("optio")).status, 400);
       const tenant = await storage.getTenantBySlug("settings-office");
       await storage.updateTenant(tenant!.id, { theme: "optio" });
+      // The database has a newer value than the cache.
+      assertEquals((await request("GET", path, { token })).body.theme, "optio");
       assertEquals((await save("optio")).status, 200);
       assertEquals((await save("easter")).status, 200);
       assertEquals((await save("optio")).status, 400);
-      assertEquals((await save("settings-office")).status, 200);
+      assertEquals((await save("stealth")).body, { ...others, theme: "stealth" });
     });
 
     await t.step("leaves the address free when a step fails", async () => {

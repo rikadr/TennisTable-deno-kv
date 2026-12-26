@@ -40,15 +40,16 @@ export function registerTenantRoutes(api: Router<TenantState>) {
     });
   });
 
-  /** Not from the cache: an admin who saves twice must not bring back old values. */
+  /** Not from the cache: after a save, the form must not show old values. */
   api.get("/settings", isAuthenticated, requireAuth("settings", "read"), async (context) => {
     const { name, title, favicon, theme, gameLimitForRanked } = await loadTenant(context.state);
     context.response.body = { name, title, favicon, theme, gameLimitForRanked };
   });
 
-  api.put("/settings", isAuthenticated, requireAuth("settings", "update"), answerInputErrors, async (context) => {
+  /** Needs only the fields that change, so that it does not undo a change of another admin. */
+  api.patch("/settings", isAuthenticated, requireAuth("settings", "update"), answerInputErrors, async (context) => {
     const tenant = await loadTenant(context.state);
-    const settings = readTenantSettings(await readBody(context), tenant);
+    const settings = readTenantSettings({ ...tenant, ...(await readBody(context)) }, tenant);
     await storage.updateTenant(tenant.id, settings);
     forgetTenant(tenant.slug);
     context.response.body = settings;

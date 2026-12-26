@@ -48,3 +48,9 @@ export function readOfficeFields(form: HTMLFormElement): OfficeFields {
     gameLimitForRanked: Number(readText(form, "gameLimitForRanked")),
   };
 }
+
+/** A save sends only these, so that it does not undo a change that another admin made after the page loaded. */
+export function changedFields(before: OfficeFields, after: OfficeFields): Partial<OfficeFields> {
+  const keys = Object.keys(after) as (keyof OfficeFields)[];
+  return Object.fromEntries(keys.filter((key) => after[key] !== before[key]).map((key) => [key, after[key]]));
+}
