@@ -6,6 +6,10 @@ export enum EventTypeEnum {
   PLAYER_DEACTIVATED = "PLAYER_DEACTIVATED",
   PLAYER_REACTIVATED = "PLAYER_REACTIVATED",
   PLAYER_NAME_UPDATED = "PLAYER_NAME_UPDATED",
+  PLAYER_RANKED = "PLAYER_RANKED",
+
+  // Ranking events
+  RANKING_RULES_SET = "RANKING_RULES_SET",
 
   // Game events
   GAME_CREATED = "GAME_CREATED",
@@ -35,6 +39,38 @@ export type PlayerCreated = GenericEvent<EventTypeEnum.PLAYER_CREATED, { name: s
 export type PlayerDeactivated = GenericEvent<EventTypeEnum.PLAYER_DEACTIVATED, null>;
 export type PlayerReactivated = GenericEvent<EventTypeEnum.PLAYER_REACTIVATED, null>;
 export type PlayerNameUpdated = GenericEvent<EventTypeEnum.PLAYER_NAME_UPDATED, { updatedName: string }>;
+/**
+ * The player is ranked from `rankedAt` and starts at `startElo`. Games
+ * played at or before `rankedAt` move no points for either player.
+ *
+ * A client posts an "auto" event when the player first meets the ranking
+ * rules. `rankedAt` is the time of that game, so every client calculates the
+ * same value. The first "auto" event of a player counts, and later ones do
+ * nothing. An admin posts an "admin" event to set other values. The latest
+ * "admin" event counts, also over an "auto" event.
+ */
+export type PlayerRanked = GenericEvent<
+  EventTypeEnum.PLAYER_RANKED,
+  { rankedAt: number; startElo: number; source: "auto" | "admin" }
+>;
+/**
+ * The requirements a player must meet to become ranked. The latest event
+ * applies to all players who are not ranked. Players who are ranked stay
+ * ranked. Without this event, no player becomes ranked automatically.
+ * The stream is always `RANKING_RULES_STREAM`.
+ */
+export type RankingRulesSet = GenericEvent<
+  EventTypeEnum.RANKING_RULES_SET,
+  {
+    /** Different opponents in all games */
+    minOpponents: number;
+    /** Games in total */
+    minGames: number;
+    /** Games with the points of every set recorded */
+    minGamesWithPoints: number;
+  }
+>;
+export const RANKING_RULES_STREAM = "ranking-rules";
 
 export type GameCreated = GenericEvent<EventTypeEnum.GAME_CREATED, { playedAt: number; winner: string; loser: string }>;
 export type GameDeleted = GenericEvent<EventTypeEnum.GAME_DELETED, null>;
@@ -157,6 +193,8 @@ export type EventType =
   | PlayerDeactivated
   | PlayerReactivated
   | PlayerNameUpdated
+  | PlayerRanked
+  | RankingRulesSet
   | GameCreated
   | GameDeleted
   | GameScore
