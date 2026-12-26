@@ -13,6 +13,8 @@ CREATE TABLE tenants (
   status                TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- No policies: only the secret key of the server has access.
+ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE events (
   client_id TEXT NOT NULL,
