@@ -1,5 +1,5 @@
 import { Database as SqliteDb } from "@db/sqlite";
-import type { Database, LiveGameState, User } from "./database.ts";
+import type { Database, LiveGameState, Storage, Tenant, User } from "./database.ts";
 import type { EventType } from "../event-store/event-types.ts";
 
 interface EventRow {
@@ -9,7 +9,38 @@ interface EventRow {
   data: string;
 }
 
-export class SqliteDatabase implements Database {
+const LOCAL_TENANTS: Tenant[] = ["local", "guest"].map((id) => ({
+  id,
+  slug: id,
+  name: id === "local" ? "Local dev" : "Guest",
+  title: "Tennis🏆💔Table",
+  favicon: "🏓",
+  theme: "default",
+  gameLimitForRanked: id === "local" ? 30 : 5,
+  status: "active",
+}));
+
+/** Each tenant has its own database file in the directory. */
+export class SqliteStorage implements Storage {
+  private databases = new Map<string, SqliteDatabase>();
+
+  constructor(private directory: string) {}
+
+  forTenant(tenantId: string): Database {
+    let database = this.databases.get(tenantId);
+    if (!database) {
+      database = new SqliteDatabase(`${this.directory}/${tenantId}.db`);
+      this.databases.set(tenantId, database);
+    }
+    return database;
+  }
+
+  getTenantBySlug(slug: string): Promise<Tenant | null> {
+    return Promise.resolve(LOCAL_TENANTS.find((tenant) => tenant.slug === slug) ?? null);
+  }
+}
+
+class SqliteDatabase implements Database {
   private db: SqliteDb;
 
   constructor(path: string) {

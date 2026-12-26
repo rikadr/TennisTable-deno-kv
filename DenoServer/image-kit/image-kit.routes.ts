@@ -1,6 +1,7 @@
 import { Router } from "oak";
+import type { TenantState } from "../tenant/tenant.ts";
 
-export function registerImageKitRoutes(api: Router) {
+export function registerImageKitRoutes(api: Router<TenantState>) {
   api.get("/image-kit-auth", async (context) => {
     context.response.headers.set("Access-Control-Allow-Origin", "*");
     context.response.headers.set("Content-Type", "application/json");

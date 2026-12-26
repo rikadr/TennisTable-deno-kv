@@ -1,5 +1,6 @@
 import { jwtVerify } from "jose";
 import { Context, Middleware } from "oak";
+import { legacyTenantId } from "../db.ts";
 import { ContextState, JWT_SECRET, SessionUser } from "./auth-service.ts";
 import { Action, Auth, Resource } from "./auth-handler.ts";
 
@@ -18,11 +19,6 @@ export function requireAuth<T extends Resource, K extends Action<T>>(resource: T
 }
 
 export const isAuthenticated: Middleware<ContextState> = async (context, next) => {
-  if (context.request.url.pathname === "/user/login") {
-    await next();
-    return;
-  }
-
   try {
     context.state.user = await verifyRequestToken(context);
     context.state.auth = new Auth(context);
@@ -39,7 +35,7 @@ export const isAuthenticated: Middleware<ContextState> = async (context, next) =
 
 // Shared token verification used by both the middleware path (isAuthenticated)
 // and the imperative path (hasAccess), so the two cannot drift apart.
-async function verifyRequestToken(context: Context): Promise<SessionUser> {
+async function verifyRequestToken(context: Context<ContextState>): Promise<SessionUser> {
   const authHeader = context.request.headers.get("Authorization");
 
   if (!authHeader) {
@@ -51,19 +47,24 @@ async function verifyRequestToken(context: Context): Promise<SessionUser> {
     throw new Error("Token missing");
   }
 
+  let payload: SessionUser & { tenantId?: string };
   try {
-    const user = await jwtVerify<SessionUser>(token, JWT_SECRET);
-    return {
-      username: user.payload.username,
-      role: user.payload.role,
-    };
+    ({ payload } = await jwtVerify<SessionUser & { tenantId?: string }>(token, JWT_SECRET));
   } catch (_err) {
     throw new Error("Invalid token");
   }
+
+  // Tokens from before the tenant claim existed belong to the tenant of the CLIENT env var.
+  const tokenTenantId = payload.tenantId ?? legacyTenantId;
+  if (tokenTenantId !== context.state.tenantId) {
+    throw new Error("Invalid token");
+  }
+
+  return { username: payload.username, role: payload.role };
 }
 
 export async function hasAccess<T extends Resource, K extends Action<T>>(
-  context: Context,
+  context: Context<ContextState>,
   resource: T,
   action: K,
 ): Promise<boolean> {

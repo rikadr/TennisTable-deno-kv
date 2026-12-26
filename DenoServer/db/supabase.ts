@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import type { Database, LiveGameState, User } from "./database.ts";
+import type { Database, LiveGameState, Storage, Tenant, User } from "./database.ts";
 import type { EventType } from "../event-store/event-types.ts";
 
 interface EventRow {
@@ -9,11 +9,21 @@ interface EventRow {
   data: Record<string, unknown>;
 }
 
-export class SupabaseDatabase implements Database {
-  private client: SupabaseClient;
-  private clientId: string;
+interface TenantRow {
+  id: string;
+  slug: string;
+  name: string;
+  title: string;
+  favicon: string;
+  theme: string;
+  game_limit_for_ranked: number;
+  status: Tenant["status"];
+}
 
-  constructor(url: string, apiKey: string, clientId: string) {
+export class SupabaseStorage implements Storage {
+  private client: SupabaseClient;
+
+  constructor(url: string, apiKey: string) {
     this.client = createClient(url, apiKey, {
       global: {
         headers: { apikey: apiKey },
@@ -23,6 +33,34 @@ export class SupabaseDatabase implements Database {
         persistSession: false,
       },
     });
+  }
+
+  forTenant(tenantId: string): Database {
+    return new SupabaseDatabase(this.client, tenantId);
+  }
+
+  async getTenantBySlug(slug: string): Promise<Tenant | null> {
+    const { data, error } = await this.client
+      .from("tenants")
+      .select("id, slug, name, title, favicon, theme, game_limit_for_ranked, status")
+      .eq("slug", slug)
+      .maybeSingle<TenantRow>();
+    if (error) {
+      throw new Error(`Failed to get tenant: ${error.message}`);
+    }
+    if (!data) return null;
+
+    const { game_limit_for_ranked, ...tenant } = data;
+    return { ...tenant, gameLimitForRanked: game_limit_for_ranked };
+  }
+}
+
+class SupabaseDatabase implements Database {
+  private client: SupabaseClient;
+  private clientId: string;
+
+  constructor(client: SupabaseClient, clientId: string) {
+    this.client = client;
     this.clientId = clientId;
   }
 
