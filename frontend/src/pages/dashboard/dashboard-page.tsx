@@ -6,6 +6,7 @@ import easterBunny from "../../img/easter/easter-bunny-realistic.png";
 import { useLocalStorage } from "../../hooks/use-local-storage";
 import { useMediaQuery } from "../../hooks/use-media-query";
 import { useLiveGameQuery } from "../live-game/use-live-game";
+import { FirstPlayersCard } from "./first-players-card";
 import { LiveGameCard } from "./live-game-card";
 import { LiveDrawBanners } from "./live-draw-banner";
 import { WrappedBanner } from "./wrapped-banner";
@@ -75,6 +76,7 @@ export const DashboardPage: React.FC = () => {
         // and a column of only these cards must stay empty for `empty:hidden`
         return (
           <React.Fragment key={widget}>
+            <FirstPlayersCard />
             <LiveGameCard liveGameQuery={liveGameQuery} />
             <LiveDrawBanners />
             <WrappedBanner />
