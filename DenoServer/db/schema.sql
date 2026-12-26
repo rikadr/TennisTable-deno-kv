@@ -15,6 +15,8 @@ CREATE TABLE tenants (
 );
 -- No policies: only the secret key of the server has access.
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
+-- Supabase does not always give the secret key access to a new table.
+GRANT SELECT, INSERT, UPDATE ON tenants TO service_role;
 
 CREATE TABLE events (
   client_id TEXT NOT NULL,

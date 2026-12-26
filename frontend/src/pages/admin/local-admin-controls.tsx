@@ -8,10 +8,12 @@ import { apiUrl, storageKey } from "../../client/tenant/tenant";
 
 const LOCAL_STORAGE_KEY = "tennis-table-events";
 
+const PRODUCTION_API = "https://tennis-table-optio.rikadr.deno.net";
+
 const PRODUCTION_ENVIRONMENTS = [
-  { name: "Optio", url: "https://tennis-table-optio.rikadr.deno.net" },
-  { name: "Tryvann Skimore", url: "https://tennis-table-tryvann.rikadr.deno.net" },
-  { name: "Deepinsight", url: "https://tennis-table-deepinsight.rikadr.deno.net" },
+  { name: "Optio", slug: "optio" },
+  { name: "Skimore", slug: "skimore" },
+  { name: "Deepinsight", slug: "deepinsight" },
 ];
 
 export const LocalAdminControls: React.FC = () => {
@@ -33,7 +35,7 @@ export const LocalAdminControls: React.FC = () => {
     mutationFn: async () => {
       await deleteMutation.mutateAsync();
 
-      const res = await httpClient(`${selectedEnv.url}/events`, {
+      const res = await httpClient(`${PRODUCTION_API}/t/${selectedEnv.slug}/events`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
       });

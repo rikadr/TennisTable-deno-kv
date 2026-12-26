@@ -16,6 +16,8 @@ CREATE TABLE tenants (
 );
 -- No policies: only the secret key of the server has access.
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
+-- Supabase does not always give the secret key access to a new table.
+GRANT SELECT, INSERT, UPDATE ON tenants TO service_role;
 
 -- The data of Skimore has the client_id 'tryvann'.
 INSERT INTO tenants (id, slug, name, title, favicon, theme, game_limit_for_ranked) VALUES
