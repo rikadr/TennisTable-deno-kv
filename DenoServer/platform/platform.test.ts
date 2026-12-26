@@ -20,10 +20,13 @@ Deno.test({
     let token = "";
     let id = "";
     const login = async (username: string, password: string) =>
-      (await request("POST", "/t/acme/user/login", { body: { username, password } }));
+      await request("POST", "/t/acme/user/login", { body: { username, password } });
 
     await t.step("the login needs the right password", async () => {
-      assertEquals((await request("POST", "/platform/login", { body: { username: "admin", password: "x" } })).status, 401);
+      assertEquals(
+        (await request("POST", "/platform/login", { body: { username: "admin", password: "x" } })).status,
+        401,
+      );
       assertEquals((await request("POST", "/platform/login", { body: { username: "x", password: "x" } })).status, 401);
       const { status, body } = await request("POST", "/platform/login", {
         body: { username: "admin", password: "admin" },
@@ -57,7 +60,10 @@ Deno.test({
         assertEquals((await request("GET", "/platform/tenants", { token: wrong })).status, 401);
         assertEquals((await request("POST", "/platform/tenants", { token: wrong, body: office })).status, 401);
         assertEquals((await request("PUT", `/platform/tenants/${id}`, { token: wrong, body: office })).status, 401);
-        assertEquals((await request("PUT", `/platform/tenants/${id}/admin`, { token: wrong, body: office })).status, 401);
+        assertEquals(
+          (await request("PUT", `/platform/tenants/${id}/admin`, { token: wrong, body: office })).status,
+          401,
+        );
         assertEquals((await request("POST", `/platform/tenants/${id}/token`, { token: wrong })).status, 401);
       }
       assertEquals((await request("GET", "/t/acme/user", { token })).status, 401);

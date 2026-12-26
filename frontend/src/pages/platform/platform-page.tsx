@@ -2,6 +2,7 @@ import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-quer
 import { useState } from "react";
 import { Theme } from "../../client/client-config/get-client-config";
 import { classNames } from "../../common/class-names";
+import { ErrorText, Field, inputClass } from "../../common/form-field";
 import { LoadingButton } from "../../common/loading-button";
 import { queryClient } from "../../common/query-client";
 import { Credentials, LoginNeededError, Office, OfficeFields, platformApi } from "./platform-api";
@@ -309,27 +310,6 @@ const AdminInputs: React.FC = () => (
     />
   </>
 );
-
-const inputClass = "w-full rounded-lg px-3 py-2 text-black bg-white ring-1 ring-gray-300";
-
-const Field: React.FC<{ label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>> = ({
-  label,
-  hint,
-  ...input
-}) => (
-  <label className="flex flex-col gap-1">
-    <span className="font-semibold">{label}</span>
-    <input required className={inputClass} {...input} />
-    {hint && <span className="text-sm opacity-70">{hint}</span>}
-  </label>
-);
-
-const ErrorText: React.FC<{ error: Error | null }> = ({ error }) =>
-  error && (
-    <p role="alert" className="font-semibold">
-      {error.message}
-    </p>
-  );
 
 function readText(form: HTMLFormElement, name: string): string {
   return String(new FormData(form).get(name) ?? "");
