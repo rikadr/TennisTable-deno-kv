@@ -35,3 +35,10 @@ app.use(api.allowedMethods());
 
 app.use(platformApi.routes());
 app.use(platformApi.allowedMethods());
+
+// Temporary: shows how the host gives the address of the caller. Removed before review.
+app.use((context) => {
+  if (context.request.url.pathname !== "/ip-check") return;
+  const headers = [...context.request.headers].filter(([name]) => /forward|real-ip|client-ip|connecting/.test(name));
+  context.response.body = { ip: context.request.ip, headers };
+});
