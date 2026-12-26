@@ -42,6 +42,9 @@ const RESERVED_SLUGS = new Set([
   "www",
 ]);
 
+/** Each of the other themes belongs to the office that has the theme name as its slug. */
+const GENERAL_THEMES = ["default", "halloween", "easter", "stealth"];
+
 type Input = Record<string, unknown>;
 
 export async function readBody(context: Context): Promise<Input> {
@@ -79,6 +82,15 @@ export function readTenantFields(input: Input): Omit<Tenant, "id" | "slug" | "st
     theme: readText(input, "theme"),
     gameLimitForRanked,
   };
+}
+
+/** The fields that an admin of the tenant can change. */
+export function readTenantSettings(input: Input, current: Tenant): ReturnType<typeof readTenantFields> {
+  const fields = readTenantFields(input);
+  if (![...GENERAL_THEMES, current.slug, current.theme].includes(fields.theme)) {
+    throw new InputError("This theme is not available");
+  }
+  return fields;
 }
 
 export function readStatus({ status }: Input): Tenant["status"] {

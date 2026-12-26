@@ -1,11 +1,11 @@
 import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Theme } from "../../client/client-config/get-client-config";
 import { classNames } from "../../common/class-names";
-import { ErrorText, Field, inputClass } from "../../common/form-field";
+import { ErrorText, Field } from "../../common/form-field";
 import { LoadingButton } from "../../common/loading-button";
 import { queryClient } from "../../common/query-client";
-import { Credentials, LoginNeededError, Office, OfficeFields, platformApi } from "./platform-api";
+import { OfficeFieldInputs, readOfficeFields, readText } from "./office-fields";
+import { Credentials, LoginNeededError, Office, platformApi } from "./platform-api";
 
 const OFFICES_KEY = ["platform-offices"];
 const buttonClass = "rounded-lg px-4 py-2 font-semibold bg-tertiary-background text-tertiary-text hover:opacity-80";
@@ -267,36 +267,6 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
   );
 };
 
-const OfficeFieldInputs: React.FC<{ office?: Office }> = ({ office }) => (
-  <>
-    <Field label="Name" name="name" defaultValue={office?.name} maxLength={100} />
-    <Field
-      label="Title"
-      name="title"
-      hint="The text in the browser tab"
-      defaultValue={office?.title ?? "Tennis🏆💔Table"}
-      maxLength={100}
-    />
-    <Field label="Icon" name="favicon" hint="One emoji" defaultValue={office?.favicon ?? "🏓"} maxLength={100} />
-    <label className="flex flex-col gap-1">
-      <span className="font-semibold">Theme</span>
-      <select name="theme" defaultValue={office?.theme ?? Theme.DEFAULT} className={inputClass}>
-        {Object.values(Theme).map((theme) => (
-          <option key={theme}>{theme}</option>
-        ))}
-      </select>
-    </label>
-    <Field
-      label="Games before a player gets a rank"
-      name="gameLimitForRanked"
-      type="number"
-      min={0}
-      max={1000}
-      defaultValue={office?.gameLimitForRanked ?? 5}
-    />
-  </>
-);
-
 const AdminInputs: React.FC = () => (
   <>
     <Field label="Username" name="username" autoComplete="off" autoCapitalize="none" maxLength={100} />
@@ -311,20 +281,6 @@ const AdminInputs: React.FC = () => (
   </>
 );
 
-function readText(form: HTMLFormElement, name: string): string {
-  return String(new FormData(form).get(name) ?? "");
-}
-
 function readCredentials(form: HTMLFormElement): Credentials {
   return { username: readText(form, "username"), password: readText(form, "password") };
-}
-
-function readOfficeFields(form: HTMLFormElement): OfficeFields {
-  return {
-    name: readText(form, "name"),
-    title: readText(form, "title"),
-    favicon: readText(form, "favicon"),
-    theme: readText(form, "theme"),
-    gameLimitForRanked: Number(readText(form, "gameLimitForRanked")),
-  };
 }

@@ -34,6 +34,46 @@ Deno.test({
       assertEquals(answers.map(({ status }) => status).sort(), [201, 409]);
     });
 
+    await t.step("lets only an admin of the office change its settings", async () => {
+      const settings = { name: "Renamed", title: "T", favicon: "🎾", theme: "stealth", gameLimitForRanked: 12 };
+      const path = "/t/settings-office/settings";
+      const { token } = (await signUp({ slug: "settings-office" })).body;
+      const other = (await signUp({ slug: "other-office" })).body.token;
+      const player = { username: "player", password: "password" };
+      const user = (await request("POST", "/t/settings-office/user/sign-up", { body: player })).body.token;
+
+      assertEquals((await request("PUT", path, { body: settings })).status, 401);
+      assertEquals((await request("PUT", path, { body: settings, token: other })).status, 401);
+      assertEquals((await request("PUT", path, { body: settings, token: user })).status, 403);
+      assertEquals((await request("GET", path, { token: user })).status, 403);
+
+      const body = { ...settings, id: "x", slug: "x", status: "suspended" };
+      assertEquals((await request("PUT", path, { body, token })).status, 200);
+      assertEquals((await request("GET", path, { token })).body, settings);
+      const config = await request("GET", "/t/settings-office/config");
+      assertEquals(config.body, { slug: "settings-office", ...settings });
+      assertEquals((await request("GET", "/t/other-office/config")).body.name, "New office");
+    });
+
+    await t.step("refuses the theme of another office, but allows the own theme and the current theme", async () => {
+      const path = "/t/settings-office/settings";
+      const { token } = (
+        await request("POST", "/t/settings-office/user/login", {
+          body: { username: "boss", password: "password" },
+        })
+      ).body;
+      const settings = (await request("GET", path, { token })).body;
+      const save = (theme: string) => request("PUT", path, { body: { ...settings, theme }, token });
+
+      assertEquals((await save("optio")).status, 400);
+      const tenant = await storage.getTenantBySlug("settings-office");
+      await storage.updateTenant(tenant!.id, { theme: "optio" });
+      assertEquals((await save("optio")).status, 200);
+      assertEquals((await save("easter")).status, 200);
+      assertEquals((await save("optio")).status, 400);
+      assertEquals((await save("settings-office")).status, 200);
+    });
+
     await t.step("leaves the address free when a step fails", async () => {
       const createTenant = storage.createTenant;
       storage.createTenant = () => Promise.reject(new Error("no connection"));
