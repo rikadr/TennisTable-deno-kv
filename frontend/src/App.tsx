@@ -3,6 +3,7 @@ import { queryClient } from "./common/query-client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AddPlayerPage } from "./pages/add-player/add-player-page";
 import { WrappedPage } from "./pages/wrapped/wrapped-page";
+import { LeagueWrappedPage } from "./pages/wrapped/league-wrapped-page";
 import { ComparePlayersPage } from "./pages/compare-players-page";
 import { MyPage } from "./pages/my-page";
 import { LoginPage } from "./pages/login";
@@ -206,6 +207,8 @@ function App() {
                               </RequireAuth>
                             }
                           />
+                          <Route path="/league-wrapped" element={<LeagueWrappedPage />} />
+                          <Route path="/league-wrapped/:year" element={<LeagueWrappedPage />} />
                           <Route
                             path="/me"
                             element={
