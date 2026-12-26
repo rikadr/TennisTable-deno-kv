@@ -9,7 +9,7 @@ unless `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set. With those set it uses
 Supabase Postgres.
 
 `/t/:slug/...` serves the tenant with that slug. The local tenants are `local` and
-`guest`.
+`guest`. The local platform admin is `admin` with the password `admin`.
 
 # Start server in dev mode
 

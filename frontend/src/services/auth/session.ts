@@ -1,6 +1,6 @@
 import { storageKey } from "../../client/tenant/tenant";
 
-const JWT_TOKEN_NAME = "jwt-token";
+export const JWT_TOKEN_NAME = "jwt-token";
 
 export const session = {
   get token() {

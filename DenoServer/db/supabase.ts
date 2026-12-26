@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import type { Database, LiveGameState, Storage, Tenant, User } from "./database.ts";
+import type { Database, LiveGameState, PlatformAdmin, Storage, Tenant, TenantChanges, User } from "./database.ts";
 import type { EventType } from "../event-store/event-types.ts";
 
 interface EventRow {
@@ -18,6 +18,12 @@ interface TenantRow {
   theme: string;
   game_limit_for_ranked: number;
   status: Tenant["status"];
+}
+
+const TENANT_COLUMNS = "id, slug, name, title, favicon, theme, game_limit_for_ranked, status";
+
+function toTenant({ game_limit_for_ranked, ...tenant }: TenantRow): Tenant {
+  return { ...tenant, gameLimitForRanked: game_limit_for_ranked };
 }
 
 export class SupabaseStorage implements Storage {
@@ -39,19 +45,68 @@ export class SupabaseStorage implements Storage {
     return new SupabaseDatabase(this.client, tenantId);
   }
 
-  async getTenantBySlug(slug: string): Promise<Tenant | null> {
+  getTenantBySlug(slug: string): Promise<Tenant | null> {
+    return this.getTenant("slug", slug);
+  }
+
+  getTenantById(id: string): Promise<Tenant | null> {
+    return this.getTenant("id", id);
+  }
+
+  private async getTenant(column: "id" | "slug", value: string): Promise<Tenant | null> {
     const { data, error } = await this.client
       .from("tenants")
-      .select("id, slug, name, title, favicon, theme, game_limit_for_ranked, status")
-      .eq("slug", slug)
+      .select(TENANT_COLUMNS)
+      .eq(column, value)
       .maybeSingle<TenantRow>();
     if (error) {
       throw new Error(`Failed to get tenant: ${error.message}`);
     }
-    if (!data) return null;
+    return data && toTenant(data);
+  }
 
-    const { game_limit_for_ranked, ...tenant } = data;
-    return { ...tenant, gameLimitForRanked: game_limit_for_ranked };
+  async findAllTenants(): Promise<Tenant[]> {
+    const { data, error } = await this.client
+      .from("tenants")
+      .select(TENANT_COLUMNS)
+      .order("slug")
+      .returns<TenantRow[]>();
+    if (error) {
+      throw new Error(`Failed to get tenants: ${error.message}`);
+    }
+    return data.map(toTenant);
+  }
+
+  async createTenant({ gameLimitForRanked, ...tenant }: Tenant): Promise<void> {
+    const { error } = await this.client
+      .from("tenants")
+      .insert({ ...tenant, game_limit_for_ranked: gameLimitForRanked });
+    if (error) {
+      throw new Error(`Failed to create tenant: ${error.message}`);
+    }
+  }
+
+  async updateTenant(id: string, { gameLimitForRanked, ...changes }: TenantChanges): Promise<void> {
+    // The request leaves out a value that is undefined.
+    const { error } = await this.client
+      .from("tenants")
+      .update({ ...changes, game_limit_for_ranked: gameLimitForRanked })
+      .eq("id", id);
+    if (error) {
+      throw new Error(`Failed to update tenant: ${error.message}`);
+    }
+  }
+
+  async getPlatformAdmin(username: string): Promise<PlatformAdmin | null> {
+    const { data, error } = await this.client
+      .from("platform_admins")
+      .select("username, password")
+      .eq("username", username)
+      .maybeSingle<PlatformAdmin>();
+    if (error) {
+      throw new Error(`Failed to get platform admin: ${error.message}`);
+    }
+    return data;
   }
 }
 

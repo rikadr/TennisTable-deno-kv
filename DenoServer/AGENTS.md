@@ -25,20 +25,29 @@ The backend is the "Vault". It is a **Thin Server** designed to be simple, fast,
 - **Implementations:** `db/supabase.ts` and `db/sqlite.ts`. Add a method to both
   when you extend the interface.
 - **Schema:** `db/schema.sql`. Scripts for the existing database are in
-  `db/migrations/`. Tables: `tenants`, `events`, `users`, `live_game`,
-  `key_value`.
+  `db/migrations/`. Tables: `tenants`, `platform_admins`, `events`, `users`,
+  `live_game`, `key_value`.
 - **Multi-tenancy:** One database serves every tenant. Every table except
-  `tenants` has a `client_id` column that holds `tenants.id`, and every query
+  `tenants` and `platform_admins` has a `client_id` column that holds `tenants.id`, and every query
   filters on it. A query without that filter reads another office's data.
 
 ## Tenants
-- Every API route starts with `/t/:slug`. The slug finds the tenant in the
+- Every API route of a tenant starts with `/t/:slug`. The slug finds the tenant in the
   `tenants` table.
 - `tenant/tenant.ts` sets `context.state.db` and `context.state.tenantId` before
   the handler runs. Use only `context.state.db` in a handler. Use `dbFor()` only
   outside a request, for example in a cron job.
 - A login token holds the tenant id. A token from another tenant is not valid.
 - A broadcast needs a tenant id and goes only to the clients of that tenant.
+
+## Platform admins
+- The routes in `platform/` manage the tenants. They start with `/platform` and
+  need a token of a platform admin.
+- Platform admins are in the `platform_admins` table. A platform token has its
+  own audience: it does not work on tenant routes, and a tenant token does not
+  work on platform routes.
+- The slug of a tenant never changes. New frontend paths next to `/:slug` must be
+  in `RESERVED_SLUGS` in `platform/tenant-input.ts`.
 
 ## Workflows
 

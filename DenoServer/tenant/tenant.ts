@@ -30,6 +30,11 @@ async function findTenant(slug: string): Promise<Tenant | null> {
   return tenant;
 }
 
+/** Makes a change to the tenant work at once on this server instance. */
+export function forgetTenant(slug: string) {
+  cache.delete(slug);
+}
+
 /** Finds the tenant of the :slug in the path. */
 export const resolveTenant: RouterMiddleware<string, { slug?: string }, TenantState> = async (context, next) => {
   const tenant = await findTenant(context.params.slug ?? "");

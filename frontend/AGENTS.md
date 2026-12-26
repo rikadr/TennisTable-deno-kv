@@ -56,6 +56,9 @@ One site serves all tenants. The first part of the path is the tenant, for
 example `/optio/dashboard`. `TenantGate` loads its configuration before the app
 renders. Locally, use `/local` or `/guest`.
 
+`/platform` is not a tenant. It is the page where a platform admin manages all
+offices, in `pages/platform/`. It renders without `TenantGate`.
+
 - **API calls:** use `apiUrl("/events")`. Do not read
   `REACT_APP_API_BASE_URL` in a component.
 - **Browser storage:** use `storageKey("my-key")` for each key. The hooks in

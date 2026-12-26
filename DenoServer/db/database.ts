@@ -63,10 +63,21 @@ export type Tenant = {
   status: "active" | "suspended";
 };
 
+/** The slug never changes, because players save and share links with it. */
+export type TenantChanges = Partial<Omit<Tenant, "id" | "slug">>;
+
+/** Can manage all tenants. Has no relation to the users of a tenant. */
+export type PlatformAdmin = { username: string; password: string };
+
 export interface Storage {
   /** A database that can only read and write the rows of one tenant. */
   forTenant(tenantId: string): Database;
   getTenantBySlug(slug: string): Promise<Tenant | null>;
+  getTenantById(id: string): Promise<Tenant | null>;
+  findAllTenants(): Promise<Tenant[]>;
+  createTenant(tenant: Tenant): Promise<void>;
+  updateTenant(id: string, changes: TenantChanges): Promise<void>;
+  getPlatformAdmin(username: string): Promise<PlatformAdmin | null>;
 }
 
 export interface Database {

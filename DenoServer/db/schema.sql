@@ -18,6 +18,15 @@ ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 -- Supabase does not always give the secret key access to a new table.
 GRANT SELECT, INSERT, UPDATE ON tenants TO service_role;
 
+-- Can manage all tenants. Has no relation to the users of a tenant.
+CREATE TABLE platform_admins (
+  username   TEXT PRIMARY KEY,
+  password   TEXT NOT NULL, -- bcrypt hash
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE platform_admins ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON platform_admins TO service_role;
+
 CREATE TABLE events (
   client_id TEXT NOT NULL,
   time      BIGINT NOT NULL,

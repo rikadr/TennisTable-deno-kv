@@ -1,0 +1,106 @@
+import { assertEquals, assertNotEquals } from "@std/assert";
+import { request } from "../test-server.ts";
+
+const office = {
+  slug: "acme",
+  name: "Acme",
+  title: "Acme tennis",
+  favicon: "🏓",
+  theme: "default",
+  gameLimitForRanked: 5,
+  username: "boss",
+  password: "password",
+};
+
+Deno.test({
+  name: "platform admin",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async (t) => {
+    let token = "";
+    let id = "";
+    const login = async (username: string, password: string) =>
+      (await request("POST", "/t/acme/user/login", { body: { username, password } }));
+
+    await t.step("the login needs the right password", async () => {
+      assertEquals((await request("POST", "/platform/login", { body: { username: "admin", password: "x" } })).status, 401);
+      assertEquals((await request("POST", "/platform/login", { body: { username: "x", password: "x" } })).status, 401);
+      const { status, body } = await request("POST", "/platform/login", {
+        body: { username: "admin", password: "admin" },
+      });
+      assertEquals(status, 200);
+      token = body.token;
+    });
+
+    await t.step("creates an office with an admin", async () => {
+      const { status, body } = await request("POST", "/platform/tenants", { token, body: office });
+      assertEquals(status, 201);
+      id = body.tenant.id;
+      assertNotEquals(id, "acme");
+      assertEquals((await request("GET", "/t/acme/config")).body.title, "Acme tennis");
+      assertEquals((await request("GET", "/t/acme/events")).body, []);
+
+      const admin = (await login("boss", "password")).body.token;
+      assertEquals((await request("GET", "/t/acme/user", { token: admin })).body, {
+        users: [{ username: "boss", role: "admin" }],
+      });
+      assertEquals(
+        // deno-lint-ignore no-explicit-any
+        (await request("GET", "/platform/tenants", { token })).body.tenants.map((tenant: any) => tenant.slug),
+        ["acme", "guest", "local"],
+      );
+    });
+
+    await t.step("the token of an office admin has no access", async () => {
+      const admin = (await login("boss", "password")).body.token;
+      for (const wrong of [admin, undefined, "x"]) {
+        assertEquals((await request("GET", "/platform/tenants", { token: wrong })).status, 401);
+        assertEquals((await request("POST", "/platform/tenants", { token: wrong, body: office })).status, 401);
+        assertEquals((await request("PUT", `/platform/tenants/${id}`, { token: wrong, body: office })).status, 401);
+        assertEquals((await request("PUT", `/platform/tenants/${id}/admin`, { token: wrong, body: office })).status, 401);
+        assertEquals((await request("POST", `/platform/tenants/${id}/token`, { token: wrong })).status, 401);
+      }
+      assertEquals((await request("GET", "/t/acme/user", { token })).status, 401);
+    });
+
+    await t.step("refuses invalid offices", async () => {
+      const create = async (changes: object) =>
+        (await request("POST", "/platform/tenants", { token, body: { ...office, ...changes } })).status;
+      assertEquals(await create({}), 409);
+      assertEquals(await create({ slug: "platform" }), 400);
+      assertEquals(await create({ slug: "No spaces" }), 400);
+      assertEquals(await create({ slug: "b", name: " " }), 400);
+      assertEquals(await create({ slug: "b", gameLimitForRanked: -1 }), 400);
+      assertEquals(await create({ slug: "b", password: "short" }), 400);
+      assertEquals((await request("GET", "/t/b/config")).status, 404);
+    });
+
+    await t.step("changes and suspends an office at once", async () => {
+      const update = (changes: object) =>
+        request("PUT", `/platform/tenants/${id}`, { token, body: { ...office, status: "active", ...changes } });
+
+      assertEquals((await update({ name: "New name", slug: "other" })).status, 200);
+      assertEquals((await request("GET", "/t/acme/config")).body.name, "New name");
+      assertEquals((await update({ status: "suspended" })).status, 200);
+      assertEquals((await request("GET", "/t/acme/config")).status, 403);
+      assertEquals((await update({ status: "closed" })).status, 400);
+      assertEquals((await update({})).status, 200);
+      assertEquals((await request("GET", "/t/acme/config")).status, 200);
+      assertEquals((await request("PUT", "/platform/tenants/none", { token, body: office })).status, 404);
+    });
+
+    await t.step("sets a new password for an admin", async () => {
+      const body = { username: "boss", password: "new-password" };
+      assertEquals((await request("PUT", `/platform/tenants/${id}/admin`, { token, body })).status, 204);
+      assertEquals((await login("boss", "password")).status, 401);
+      assertEquals((await login("boss", "new-password")).status, 200);
+    });
+
+    await t.step("gives a token that works as admin of only that office", async () => {
+      const { body } = await request("POST", `/platform/tenants/${id}/token`, { token });
+      assertEquals((await request("GET", "/t/acme/user", { token: body.token })).status, 200);
+      assertEquals((await request("GET", "/t/guest/user", { token: body.token })).status, 401);
+      assertEquals((await request("GET", "/platform/tenants", { token: body.token })).status, 401);
+    });
+  },
+});

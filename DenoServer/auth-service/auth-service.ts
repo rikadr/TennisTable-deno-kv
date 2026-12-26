@@ -21,7 +21,7 @@ export type OptioPongContext = Context<ContextState>;
 
 export const JWT_SECRET = new TextEncoder().encode(Deno.env.get("JWT_SECRET"));
 
-async function createJwt(tenantId: string, user: User): Promise<string> {
+async function createJwt(tenantId: string, user: SessionUser): Promise<string> {
   return await new SignJWT({ tenantId, username: user.username, role: user.role })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
