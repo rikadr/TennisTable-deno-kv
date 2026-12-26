@@ -66,15 +66,23 @@ export class SupabaseStorage implements Storage {
   }
 
   async findAllTenants(): Promise<Tenant[]> {
-    const { data, error } = await this.client
-      .from("tenants")
-      .select(TENANT_COLUMNS)
-      .order("slug")
-      .returns<TenantRow[]>();
-    if (error) {
-      throw new Error(`Failed to get tenants: ${error.message}`);
+    const rows: TenantRow[] = [];
+    // Supabase returns a maximum of 1000 rows for each request.
+    const pageSize = 1000;
+
+    while (true) {
+      const { data, error } = await this.client
+        .from("tenants")
+        .select(TENANT_COLUMNS)
+        .order("slug")
+        .range(rows.length, rows.length + pageSize - 1)
+        .returns<TenantRow[]>();
+      if (error) {
+        throw new Error(`Failed to get tenants: ${error.message}`);
+      }
+      rows.push(...data);
+      if (data.length < pageSize) return rows.map(toTenant);
     }
-    return data.map(toTenant);
   }
 
   async createTenant({ gameLimitForRanked, ...tenant }: Tenant): Promise<void> {

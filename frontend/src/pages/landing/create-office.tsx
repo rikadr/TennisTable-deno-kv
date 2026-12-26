@@ -16,13 +16,21 @@ async function createOffice(office: NewOffice) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(office),
+  }).catch(() => {
+    // The server can have the office, for example when only the answer is lost.
+    throw new Error(`No connection. Try again. If the address is then in use, open /${office.slug} and log in.`);
   });
   if (!response.ok) {
     const answer = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new Error(answer?.error ?? "Could not create the office. Try again.");
   }
   const { token } = (await response.json()) as { token: string };
-  localStorage.setItem(storageKey(JWT_TOKEN_NAME, office.slug), token);
+  try {
+    localStorage.setItem(storageKey(JWT_TOKEN_NAME, office.slug), token);
+  } catch (error) {
+    // The office exists, so open it. The admin can log in there.
+    console.error("Failed to save the login", error);
+  }
 }
 
 export const CreateOffice: React.FC = () => {
@@ -35,8 +43,11 @@ export const CreateOffice: React.FC = () => {
   const create = useMutation(
     {
       mutationFn: createOffice,
+      // Fail at once without a connection, and do not wait for one.
+      networkMode: "always",
       throwOnError: false,
-      onSuccess: (_, office) => window.location.assign(`/${office.slug}`),
+      // Not assign: the back button would open this form in its loading state.
+      onSuccess: (_, office) => window.location.replace(`/${office.slug}`),
     },
     queryClient,
   );

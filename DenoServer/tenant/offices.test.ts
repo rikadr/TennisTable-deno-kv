@@ -29,6 +29,11 @@ Deno.test({
       assertEquals((await request("GET", "/t/b/config")).status, 404);
     });
 
+    await t.step("gives the address to only one of two callers at the same time", async () => {
+      const answers = await Promise.all([signUp({ slug: "same" }), signUp({ slug: "same" })]);
+      assertEquals(answers.map(({ status }) => status).sort(), [201, 409]);
+    });
+
     await t.step("leaves the address free when a step fails", async () => {
       const createTenant = storage.createTenant;
       storage.createTenant = () => Promise.reject(new Error("no connection"));
