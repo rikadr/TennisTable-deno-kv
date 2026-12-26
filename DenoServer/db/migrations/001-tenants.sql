@@ -17,9 +17,10 @@ CREATE TABLE tenants (
 -- No policies: only the secret key of the server has access.
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 
+-- The data of Skimore has the client_id 'tryvann'.
 INSERT INTO tenants (id, slug, name, title, favicon, theme, game_limit_for_ranked) VALUES
   ('optio',       'optio',       'Optio',       'Tennis🏆💔Table',            '🏓', 'optio',       30),
-  ('skimore',     'skimore',     'Skimore',     'SKIMORE - Ping pong klubb', '❄',  'skimore',     5),
+  ('tryvann',     'skimore',     'Skimore',     'SKIMORE - Ping pong klubb', '❄',  'skimore',     5),
   ('deepinsight', 'deepinsight', 'Deepinsight', 'Deepinsight - bordtennis',  '🔮', 'deepinsight', 5);
 
 -- Clients that have data but are not in the list above get the default look.
