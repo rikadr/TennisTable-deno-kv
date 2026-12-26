@@ -25,7 +25,7 @@ if (config.enabled && config.gameBotChannelId) {
       }
 
       const data = JSON.parse(text);
-      await processMatchesResponse(data);
+      await processMatchesResponse(config.client, data);
     } catch (error) {
       console.error("Error polling Gamebot:", error);
     }

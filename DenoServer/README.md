@@ -4,13 +4,20 @@
 
 `cp .env.example .env`
 
-The server uses a local SQLite database at `./data/local.db` unless `SUPABASE_URL`
-and `SUPABASE_SECRET_KEY` are set. With those set it uses Supabase Postgres, and
-`CLIENT` selects which deployment's data to read and write.
+The server uses local SQLite databases, one file for each tenant in `./data`,
+unless `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set. With those set it uses
+Supabase Postgres.
+
+`/t/:slug/...` serves the tenant with that slug. The local tenants are `local` and
+`guest`. The routes without the prefix serve the tenant in `CLIENT`.
 
 # Start server in dev mode
 
 `deno task dev`
+
+# Run the tests
+
+`deno task test`
 
 # Other: Start REPL if you wan to try out db stuff with repl
 

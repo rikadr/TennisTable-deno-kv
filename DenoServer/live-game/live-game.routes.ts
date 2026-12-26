@@ -1,11 +1,12 @@
 import { Router } from "oak";
 import { hasAccess } from "../auth-service/middleware.ts";
 import { clearLiveGame, getLiveGame, LiveGameState, setLiveGame } from "./live-game.ts";
-import { webSocketClientManager } from "../server.ts";
+import type { TenantState } from "../tenant/tenant.ts";
+import { webSocketClientManager } from "../web-socket/web-socket-client-manager.ts";
 
-export function registerLiveGameRoutes(api: Router) {
+export function registerLiveGameRoutes(api: Router<TenantState>) {
   api.get("/live-game", async (context) => {
-    const state = await getLiveGame();
+    const state = await getLiveGame(context.state.db);
     context.response.body = state;
   });
 
@@ -17,8 +18,8 @@ export function registerLiveGameRoutes(api: Router) {
 
     const payload = (await context.request.body.json()) as LiveGameState;
     const updated: LiveGameState = { ...payload, updatedAt: Date.now() };
-    await setLiveGame(updated);
-    webSocketClientManager.broadcastLiveGame();
+    await setLiveGame(context.state.db, updated);
+    webSocketClientManager.broadcastLiveGame(context.state.tenantId);
     context.response.status = 200;
     context.response.body = updated;
   });
@@ -29,8 +30,8 @@ export function registerLiveGameRoutes(api: Router) {
       return;
     }
 
-    await clearLiveGame();
-    webSocketClientManager.broadcastLiveGame();
+    await clearLiveGame(context.state.db);
+    webSocketClientManager.broadcastLiveGame(context.state.tenantId);
     context.response.status = 204;
   });
 }

@@ -1,6 +1,19 @@
 -- Supabase Postgres schema for TennisTable
 -- Shared database — all deployments use client_id to isolate data
 
+-- client_id in the other tables holds tenants.id
+CREATE TABLE tenants (
+  id                    TEXT PRIMARY KEY,
+  slug                  TEXT NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  name                  TEXT NOT NULL,
+  title                 TEXT NOT NULL DEFAULT 'Tennis🏆💔Table',
+  favicon               TEXT NOT NULL DEFAULT '🏓',
+  theme                 TEXT NOT NULL DEFAULT 'default',
+  game_limit_for_ranked INTEGER NOT NULL DEFAULT 5 CHECK (game_limit_for_ranked >= 0),
+  status                TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE events (
   client_id TEXT NOT NULL,
   time      BIGINT NOT NULL,

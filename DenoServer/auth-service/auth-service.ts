@@ -4,12 +4,15 @@ import { SignJWT } from "jose";
 import * as userStore from "../user/user.store.ts";
 import { Auth } from "./auth-handler.ts";
 import { Context } from "oak";
+import type { Database } from "../db/database.ts";
+import type { TenantState } from "../tenant/tenant.ts";
+
 export type SessionUser = {
   username: string;
   role: string;
 };
 
-export type ContextState = {
+export type ContextState = TenantState & {
   user?: SessionUser;
   auth?: Auth;
 };
@@ -18,8 +21,8 @@ export type OptioPongContext = Context<ContextState>;
 
 export const JWT_SECRET = new TextEncoder().encode(Deno.env.get("JWT_SECRET"));
 
-async function createJwt(user: User): Promise<string> {
-  return await new SignJWT({ username: user.username, role: user.role })
+async function createJwt(tenantId: string, user: User): Promise<string> {
+  return await new SignJWT({ tenantId, username: user.username, role: user.role })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setIssuer("tennis-table")
@@ -37,8 +40,8 @@ function getUserFromRequest(context: OptioPongContext): SessionUser {
   return user;
 }
 
-async function signUp(username: string, password: string): Promise<{ token: string }> {
-  const foundUser = await userStore.getUser(username);
+async function signUp({ db, tenantId }: TenantState, username: string, password: string): Promise<{ token: string }> {
+  const foundUser = await userStore.getUser(db, username);
   if (foundUser) {
     throw new Error("User already exists");
   }
@@ -46,13 +49,13 @@ async function signUp(username: string, password: string): Promise<{ token: stri
   // async hash not avaiable in deno deploy
   const encryptedPassword = bcrypt.hashSync(password);
 
-  const user = await userStore.createUser(username, encryptedPassword, "user");
+  const user = await userStore.createUser(db, username, encryptedPassword, "user");
 
-  return { token: await createJwt(user) };
+  return { token: await createJwt(tenantId, user) };
 }
 
-async function login(username: string, password: string): Promise<{ token: string }> {
-  const user = await userStore.getUser(username);
+async function login({ db, tenantId }: TenantState, username: string, password: string): Promise<{ token: string }> {
+  const user = await userStore.getUser(db, username);
 
   if (!user) {
     throw new Error("Username or password is incorrect");
@@ -64,18 +67,21 @@ async function login(username: string, password: string): Promise<{ token: strin
     throw new Error("Username or password is incorrect");
   }
 
-  const token = await createJwt(user);
+  const token = await createJwt(tenantId, user);
 
   return { token };
 }
 
-async function getAllUsers(): Promise<Omit<User, "password">[]> {
-  return await userStore.findAll();
+async function getAllUsers(db: Database): Promise<Omit<User, "password">[]> {
+  return await userStore.findAll(db);
 }
 
-async function setRole(options: { role: string; username: string }): Promise<Omit<User, "password">> {
-  await userStore.update(options.username, { role: options.role });
-  const user = await userStore.getUser(options.username);
+async function setRole(
+  db: Database,
+  options: { role: string; username: string },
+): Promise<Omit<User, "password">> {
+  await userStore.update(db, options.username, { role: options.role });
+  const user = await userStore.getUser(db, options.username);
   if (!user) {
     throw new Error("User not found");
   }
@@ -83,8 +89,8 @@ async function setRole(options: { role: string; username: string }): Promise<Omi
   return safeUser;
 }
 
-async function deleteUser(username: string): Promise<void> {
-  await userStore.remove(username);
+async function deleteUser(db: Database, username: string): Promise<void> {
+  await userStore.remove(db, username);
 }
 
 export const authService = {

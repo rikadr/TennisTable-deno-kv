@@ -50,6 +50,25 @@ export type LiveGameState = {
   updatedAt: number;
 };
 
+export type Tenant = {
+  /** Value of the client_id column on the rows of the tenant. Never changes. */
+  id: string;
+  /** Name of the tenant in the URL. */
+  slug: string;
+  name: string;
+  title: string;
+  favicon: string;
+  theme: string;
+  gameLimitForRanked: number;
+  status: "active" | "suspended";
+};
+
+export interface Storage {
+  /** A database that can only read and write the rows of one tenant. */
+  forTenant(tenantId: string): Database;
+  getTenantBySlug(slug: string): Promise<Tenant | null>;
+}
+
 export interface Database {
   // Events
   storeEvent(event: EventType): Promise<void>;

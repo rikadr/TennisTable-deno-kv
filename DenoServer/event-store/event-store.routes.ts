@@ -1,17 +1,17 @@
 import { EventType, EventTypeEnum } from "./event-types.ts";
 import { deleteEvent, getEventsAfter, storeEvent, updateEvent } from "./event-store.ts";
-import { webSocketClientManager } from "../server.ts";
+import { webSocketClientManager } from "../web-socket/web-socket-client-manager.ts";
 import { hasAccess } from "../auth-service/middleware.ts";
-import { db } from "../db.ts";
+import type { TenantState } from "../tenant/tenant.ts";
 import { Router } from "oak";
 
-export function registerEventStoreRoutes(api: Router) {
+export function registerEventStoreRoutes(api: Router<TenantState>) {
   /**
    * Get all events
    */
   api.get("/events", async (context) => {
     const after = context.request.url.searchParams.get("after");
-    const events = await getEventsAfter(after ? Number(after) : 0);
+    const events = await getEventsAfter(context.state.db, after ? Number(after) : 0);
     context.response.body = events;
   });
 
@@ -70,8 +70,8 @@ export function registerEventStoreRoutes(api: Router) {
     // client can submit it because it is auto-seeded on tournament start and
     // the backend's atomic uniqueness check on event time prevents duplicates.
 
-    await storeEvent(eventPayload);
-    webSocketClientManager.broadcastLatestEvent();
+    await storeEvent(context.state.db, eventPayload);
+    webSocketClientManager.broadcastLatestEvent(context.state.tenantId);
     context.response.status = 201;
   });
 
@@ -87,12 +87,12 @@ export function registerEventStoreRoutes(api: Router) {
     // Assume frontend has validated business logic for the event // TODO: Do reducer business logic backend too
     // Run zod validation??
 
-    const updated = await updateEvent(eventPayload);
+    const updated = await updateEvent(context.state.db, eventPayload);
     if (updated === false) {
       context.response.status = 409;
       return;
     }
-    webSocketClientManager.broadcastClearCache();
+    webSocketClientManager.broadcastClearCache(context.state.tenantId);
     context.response.status = 201;
   });
 
@@ -108,12 +108,12 @@ export function registerEventStoreRoutes(api: Router) {
     // Assume frontend has validated business logic for the event // TODO: Do reducer business logic backend too
     // Run zod validation??
 
-    const deleted = await deleteEvent(eventTime);
+    const deleted = await deleteEvent(context.state.db, eventTime);
     if (deleted === false) {
       context.response.status = 409;
       return;
     }
-    webSocketClientManager.broadcastClearCache();
+    webSocketClientManager.broadcastClearCache(context.state.tenantId);
     context.response.status = 201;
   });
 
@@ -135,9 +135,9 @@ export function registerEventStoreRoutes(api: Router) {
     const eventsPayload = (await context.request.body.json()) as EventType[];
 
     for (const event of eventsPayload) {
-      await storeEvent(event);
+      await storeEvent(context.state.db, event);
     }
-    webSocketClientManager.broadcastLatestEvent();
+    webSocketClientManager.broadcastLatestEvent(context.state.tenantId);
 
     context.response.body = { uploadedCount: eventsPayload.length.toLocaleString() };
     context.response.status = 201;
@@ -147,8 +147,8 @@ export function registerEventStoreRoutes(api: Router) {
    * Delete all events
    */
   api.delete("/events", async (context) => {
-    const deletedCount = await db.deleteAllEvents();
-    webSocketClientManager.broadcastLatestEvent();
+    const deletedCount = await context.state.db.deleteAllEvents();
+    webSocketClientManager.broadcastLatestEvent(context.state.tenantId);
 
     console.log(`Deleted ${deletedCount.toLocaleString()} events`);
     context.response.status = 204;
