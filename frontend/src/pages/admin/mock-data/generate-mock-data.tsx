@@ -2,12 +2,13 @@ import React from "react";
 import { CreateMockData, MockPlayer } from "./mock-data-class";
 import { httpClient } from "../../../common/http-client";
 import { useMutation } from "@tanstack/react-query";
+import { apiUrl } from "../../../client/tenant/tenant";
 
 export const GenerateMockData: React.FC = () => {
   const syncMutation = useMutation({
     mutationFn: async () => {
       const events = generate();
-      const postRes = await httpClient(`${process.env.REACT_APP_API_BASE_URL}/events`, {
+      const postRes = await httpClient(apiUrl("/events"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(events),

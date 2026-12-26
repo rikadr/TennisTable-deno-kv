@@ -4,8 +4,18 @@ import { GuestClient } from "./clients/guest-client";
 import { OptioClient } from "./clients/optio-client";
 import { LocalDevClient } from "./clients/local-dev-client";
 import { OVERRIDE_THEME_KEY } from "../../wrappers/theme-provider";
-import { AsplanViakClient } from "./clients/asplan-viak-client";
 import { DeepinsightClient } from "./clients/deepinsight";
+import { getTenant, storageKey } from "../tenant/tenant";
+
+export enum Theme {
+  DEFAULT = "default",
+  HALLOWEEN = "halloween",
+  EASTER = "easter",
+  STEALTH = "stealth",
+  CLIENT_SKIMORE = "skimore",
+  CLIENT_DEEPINSIGHT = "deepinsight",
+  CLIENT_OPTIO = "optio",
+}
 
 export abstract class ClientConfig {
   id: string | undefined;
@@ -38,18 +48,15 @@ export abstract class ClientConfig {
   }
 }
 
-export function getClientConfig() {
-  const clientName = process.env.REACT_APP_CLIENT;
-
-  switch (clientName) {
+/** The look that is in the code, for example the logo. A tenant without its own look gets the guest look. */
+function createClient(name: string | undefined): ClientConfig {
+  switch (name) {
     case "local":
       return new LocalDevClient();
     case "optio":
       return new OptioClient();
     case "skimore":
       return new SkimoreClient();
-    case "asplanviak":
-      return new AsplanViakClient();
     case "deepinsight":
       return new DeepinsightClient();
     default:
@@ -57,19 +64,20 @@ export function getClientConfig() {
   }
 }
 
-export enum Theme {
-  DEFAULT = "default",
-  HALLOWEEN = "halloween",
-  EASTER = "easter",
-  STEALTH = "stealth",
-  CLIENT_SKIMORE = "skimore",
-  CLIENT_ASPLAN_VIAK = "asplanviak",
-  CLIENT_DEEPINSIGHT = "deepinsight",
-  CLIENT_OPTIO = "optio",
+/** Returns a new object on each call, because TennisTable can change the game limit of its copy. */
+export function getClientConfig(): ClientConfig {
+  const tenant = getTenant();
+  if (!tenant) {
+    return createClient(process.env.REACT_APP_CLIENT);
+  }
+
+  const { slug, name, title, favicon, gameLimitForRanked } = tenant;
+  const theme = Object.values(Theme).find((theme) => theme === tenant.theme) ?? Theme.DEFAULT;
+  return { ...createClient(slug), id: slug, name, title, favicon, gameLimitForRanked, theme };
 }
 
 export function themeOrOverrideTheme(theme: Theme): Theme {
-  const overrideTheme = window.localStorage.getItem(OVERRIDE_THEME_KEY)?.replaceAll('"', "");
+  const overrideTheme = window.localStorage.getItem(storageKey(OVERRIDE_THEME_KEY))?.replaceAll('"', "");
   if (overrideTheme) {
     return overrideTheme as Theme;
   }

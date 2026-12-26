@@ -2,12 +2,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { httpClient } from "../../common/http-client";
 import { auth } from "../../services/auth/auth";
 import { session } from "../../services/auth";
+import { apiUrl } from "../../client/tenant/tenant";
 
 export const Users: React.FC = () => {
   const query = useQuery<{ users: { username: string; role: string }[] }>({
     queryKey: ["users"],
     queryFn: async () => {
-      const response = await httpClient(process.env.REACT_APP_API_BASE_URL + "/user");
+      const response = await httpClient(apiUrl("/user"));
       return response.json();
     },
   });

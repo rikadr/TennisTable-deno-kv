@@ -6,6 +6,7 @@ import { session } from "../../services/auth";
 import { useDeleteEventMutation, useUpdateEventMutation } from "../../hooks/use-event-mutation";
 import { CreateEventForm } from "./create-event-form";
 import { httpClient } from "../../common/http-client";
+import { apiUrl } from "../../client/tenant/tenant";
 
 export const Events = () => {
   const context = useEventDbContext();
@@ -24,7 +25,7 @@ export const Events = () => {
   const handleDownloadBackup = async () => {
     setIsDownloading(true);
     try {
-      const response = await httpClient(`${process.env.REACT_APP_API_BASE_URL}/events`);
+      const response = await httpClient(apiUrl("/events"));
       const text = await response.text();
       const blob = new Blob([text], { type: "text/plain" });
       const url = URL.createObjectURL(blob);

@@ -36,6 +36,7 @@ import {
   saveTrackedGame,
   StoredTrackedGame,
 } from "./tracked-game-storage";
+import { apiUrl } from "../../client/tenant/tenant";
 
 interface SetPoint {
   player1: number;
@@ -203,7 +204,7 @@ export const TrackGamePage: React.FC = () => {
    * cannot answer this, and the shared events query does not fetch offline.
    */
   async function eventsOnServer(save: PendingSave) {
-    const url = new URL(`${process.env.REACT_APP_API_BASE_URL}/events`);
+    const url = new URL(apiUrl("/events"));
     // From the end of the match, not from playedAt: playedAt moves when a retry
     // starts again, and an event of the first attempt can still arrive late.
     url.searchParams.append("after", String(save.endedAt - 1));
