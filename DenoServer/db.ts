@@ -3,7 +3,7 @@ import type { Database, Storage } from "./db/database.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const supabaseKey = Deno.env.get("SUPABASE_SECRET_KEY");
-const usesSupabase = Boolean(supabaseUrl && supabaseKey);
+export const usesSupabase = Boolean(supabaseUrl && supabaseKey);
 
 /**
  * Tenant of the routes without the /t/:slug prefix. The frontends that are

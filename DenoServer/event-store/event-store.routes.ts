@@ -2,6 +2,7 @@ import { EventType, EventTypeEnum } from "./event-types.ts";
 import { deleteEvent, getEventsAfter, storeEvent, updateEvent } from "./event-store.ts";
 import { webSocketClientManager } from "../web-socket/web-socket-client-manager.ts";
 import { hasAccess } from "../auth-service/middleware.ts";
+import { usesSupabase } from "../db.ts";
 import type { TenantState } from "../tenant/tenant.ts";
 import { Router } from "oak";
 
@@ -123,7 +124,8 @@ export function registerEventStoreRoutes(api: Router<TenantState>) {
    */
 
   const environment = Deno.env.get("ENVIRONMENT");
-  if (environment !== "local") {
+  // These routes have no access check, and Supabase holds the data of all tenants.
+  if (environment !== "local" || usesSupabase) {
     return;
   }
   console.log("******** Registering debug routes for event store");
