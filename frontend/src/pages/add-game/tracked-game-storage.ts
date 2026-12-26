@@ -1,6 +1,7 @@
 import { TrackedSet, TrackedSetPoints } from "../../common/point-sequences";
 import { Server } from "../../common/serve-tracker";
 import { BadSide } from "../../common/table-sides";
+import { storageKey } from "../../client/tenant/tenant";
 
 const STORAGE_KEY = "tennis-table-tracked-game";
 
@@ -117,7 +118,7 @@ function isStoredTrackedGame(value: unknown): value is StoredTrackedGame {
 /** The tracked game in progress on this device, or null when there is none. */
 export function loadTrackedGame(): StoredTrackedGame | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey(STORAGE_KEY));
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
     if (isStoredTrackedGame(parsed)) return parsed;
@@ -132,7 +133,7 @@ export function loadTrackedGame(): StoredTrackedGame | null {
 /** Returns false when the device did not store the game, e.g. on a full quota. */
 export function saveTrackedGame(game: StoredTrackedGame): boolean {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
+    window.localStorage.setItem(storageKey(STORAGE_KEY), JSON.stringify(game));
     return true;
   } catch (error) {
     console.error("Failed to save the tracked game", error);
@@ -142,7 +143,7 @@ export function saveTrackedGame(game: StoredTrackedGame): boolean {
 
 export function clearTrackedGame() {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(storageKey(STORAGE_KEY));
   } catch (error) {
     console.error("Failed to clear the tracked game", error);
   }

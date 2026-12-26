@@ -2,6 +2,7 @@ import React from "react";
 import { getClientConfig, Theme } from "../client/client-config/get-client-config";
 import { useLocalStorage } from "usehooks-ts";
 import { classNames } from "../common/class-names";
+import { storageKey } from "../client/tenant/tenant";
 
 export const OVERRIDE_THEME_KEY = "override-theme";
 
@@ -10,7 +11,7 @@ const DOUBLE_TAP_DELAY_MS = 400;
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { theme } = getClientConfig();
-  const [overrideTheme, setOverrideTheme] = useLocalStorage(OVERRIDE_THEME_KEY, "");
+  const [overrideTheme, setOverrideTheme] = useLocalStorage(storageKey(OVERRIDE_THEME_KEY), "");
 
   const lastSPressRef = React.useRef(0);
 

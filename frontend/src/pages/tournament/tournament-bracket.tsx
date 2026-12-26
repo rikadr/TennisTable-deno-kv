@@ -10,6 +10,7 @@ import { ProfilePicture } from "../player/profile-picture";
 import { getGameKeyFromPlayers, isParamGame } from "./tournament-page";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useLayoutEffect, useRef } from "react";
+import { storageKey } from "../../client/tenant/tenant";
 
 export const TournamentBracket = ({
   tournament,
@@ -21,7 +22,7 @@ export const TournamentBracket = ({
   }>;
 }) => {
   const [showAsList, setShowAsList] = useSessionStorage(
-    `show-tournament-as-list${tournament.id}`,
+    storageKey(`show-tournament-as-list${tournament.id}`),
     window.innerWidth < 1_000,
   );
 

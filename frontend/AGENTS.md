@@ -27,8 +27,8 @@ classes over hardcoded colors.**
 - **Secondary:** `text-secondary-text` and `bg-secondary-background`
 - **Tertiary:** `text-tertiary-text` and `bg-tertiary-background`
 
-These colors change based on the active client theme (e.g., Skimore, Asplan
-Viak, or seasonal themes like Easter/Halloween). Hardcoding hex codes or
+These colors change based on the active client theme (e.g., Skimore,
+Deepinsight, or seasonal themes like Easter/Halloween). Hardcoding hex codes or
 standard Tailwind colors (like `bg-blue-500`) will break the theme consistency.
 
 ### Custom Tailwind Breakpoints
@@ -49,6 +49,24 @@ hover/click behaviour, and a verification checklist. When touching or adding a
 table, conform it to those rules.
 
 ## Architecture
+
+### Tenants
+
+One build can serve all tenants. The first part of the path is the tenant, for
+example `/optio/dashboard`. `TenantGate` loads its configuration before the app
+renders. When `REACT_APP_CLIENT` is set, the build serves one client and the
+path has no tenant.
+
+- **API calls:** use `apiUrl("/events")`. Do not read
+  `REACT_APP_API_BASE_URL` in a component.
+- **Browser storage:** use `storageKey("my-key")` for each key. The hooks in
+  `src/hooks/use-local-storage.tsx` and `use-session-storage.tsx` do this for
+  you, but the hooks of `usehooks-ts` do not. All tenants share one origin, so a
+  key without the tenant shows the data of one office to another.
+- **Links:** use `Link` and `navigate`. They add the tenant. For a full URL, add
+  `tenantBasePath()`.
+- **Configuration:** `getClientConfig()` gives the name, theme and game limit,
+  also in a web worker. Create a worker only with `createModernWorker()`.
 
 ### The `TennisTable` Class
 
