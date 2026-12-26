@@ -1,7 +1,8 @@
 {
   "short_name": "Tennis🏆💔Table",
   "name": "Tennis🏆💔Table",
-  "start_url": ".",
+  "id": "/",
+  "start_url": "/?installed",
   "display": "standalone",
   "theme_color": "#000000",
   "background_color": "#ffffff"

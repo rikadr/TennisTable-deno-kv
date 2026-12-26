@@ -52,6 +52,19 @@ describe("TenantGate", () => {
     expect(screen.getByRole("link", { name: /Optio/ })).toHaveAttribute("href", "/optio");
   });
 
+  it("opens the latest office when the installed phone app starts", async () => {
+    localStorage.setItem("recent_tenants", JSON.stringify([{ slug: "optio", name: "Optio" }]));
+    fetchMock.mockReturnValue(answer(200, tenant));
+    open("/?installed");
+    expect(await screen.findByText("App of Optio")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/optio");
+  });
+
+  it("shows the start page when the installed phone app knows no office", () => {
+    open("/?installed");
+    expect(screen.getByLabelText("Address of your office")).toBeInTheDocument();
+  });
+
   it("shows the start page without a request on /", () => {
     open("/");
     expect(screen.getByLabelText("Address of your office")).toBeInTheDocument();

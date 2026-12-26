@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { saveRecentTenant } from "../client/tenant/recent-tenants";
+import { loadRecentTenants, saveRecentTenant } from "../client/tenant/recent-tenants";
 import { isValidSlug, setTenant, slugFromPath, TenantConfig } from "../client/tenant/tenant";
 import { PingPongLoader } from "../common/ping-loader";
 import { queryClient } from "../common/query-client";
@@ -31,7 +31,14 @@ export const TenantGate: React.FC<{ children: React.ReactNode }> = ({ children }
   if (process.env.REACT_APP_CLIENT) return children;
 
   const slug = slugFromPath(window.location.pathname);
-  if (!slug) return <LandingPage />;
+  if (!slug) {
+    // The installed phone app always starts here, see start_url in manifest.json.
+    const isInstalledApp = new URLSearchParams(window.location.search).has("installed");
+    const latest = isInstalledApp ? loadRecentTenants()[0] : undefined;
+    if (!latest) return <LandingPage />;
+    window.history.replaceState(null, "", `/${latest.slug}`);
+    return <TenantLoader slug={latest.slug}>{children}</TenantLoader>;
+  }
 
   return <TenantLoader slug={slug}>{children}</TenantLoader>;
 };
