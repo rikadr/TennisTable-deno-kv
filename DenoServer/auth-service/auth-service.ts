@@ -19,9 +19,12 @@ export type ContextState = TenantState & {
 
 export type OptioPongContext = Context<ContextState>;
 
+/** The name of a platform admin in a tenant. No user of a tenant can have it. */
+export const PLATFORM_ADMIN_USERNAME = "platform-admin";
+
 export const JWT_SECRET = new TextEncoder().encode(Deno.env.get("JWT_SECRET"));
 
-async function createJwt(tenantId: string, user: User): Promise<string> {
+async function createJwt(tenantId: string, user: SessionUser): Promise<string> {
   return await new SignJWT({ tenantId, username: user.username, role: user.role })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -42,7 +45,7 @@ function getUserFromRequest(context: OptioPongContext): SessionUser {
 
 async function signUp({ db, tenantId }: TenantState, username: string, password: string): Promise<{ token: string }> {
   const foundUser = await userStore.getUser(db, username);
-  if (foundUser) {
+  if (foundUser || username === PLATFORM_ADMIN_USERNAME) {
     throw new Error("User already exists");
   }
 

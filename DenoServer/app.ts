@@ -6,6 +6,7 @@ import { registerEventStoreRoutes } from "./event-store/event-store.routes.ts";
 import { registerImageKitRoutes } from "./image-kit/image-kit.routes.ts";
 import { registerLiveGameRoutes } from "./live-game/live-game.routes.ts";
 import { registerTenantRoutes } from "./tenant/tenant.routes.ts";
+import { platformApi } from "./platform/platform.routes.ts";
 import { resolveTenant, TenantState } from "./tenant/tenant.ts";
 
 export const app = new Application();
@@ -31,3 +32,6 @@ registerLiveGameRoutes(api);
 
 app.use(api.routes());
 app.use(api.allowedMethods());
+
+app.use(platformApi.routes());
+app.use(platformApi.allowedMethods());

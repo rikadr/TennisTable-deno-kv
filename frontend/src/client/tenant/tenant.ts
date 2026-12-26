@@ -46,6 +46,6 @@ export function apiUrl(path: string): string {
  * The key for localStorage and sessionStorage. All tenants share one origin, so
  * a key without the tenant gives the data of one tenant to another.
  */
-export function storageKey(key: string): string {
-  return currentTenant ? `${currentTenant.slug}:${key}` : key;
+export function storageKey(key: string, slug = currentTenant?.slug): string {
+  return slug ? `${slug}:${key}` : key;
 }

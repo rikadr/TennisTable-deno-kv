@@ -1,0 +1,69 @@
+import { storageKey, TenantConfig } from "../../client/tenant/tenant";
+import { JWT_TOKEN_NAME, parseJwt } from "../../services/auth";
+
+export type Office = TenantConfig & { id: string; status: "active" | "suspended" };
+export type OfficeFields = Omit<Office, "id" | "slug" | "status">;
+export type Credentials = { username: string; password: string };
+
+const TOKEN_KEY = "platform_token";
+
+export class LoginNeededError extends Error {}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${process.env.REACT_APP_API_BASE_URL}/platform${path}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}`,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const answer = (await response.json().catch(() => null)) as { error?: string } | null;
+    const message = answer?.error ?? `The request failed (${response.status})`;
+    throw response.status === 401 ? new LoginNeededError(message) : new Error(message);
+  }
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+function usernameOf(token: string | null): string | undefined {
+  try {
+    return parseJwt(token ?? "").username;
+  } catch {
+    return undefined;
+  }
+}
+
+export const platformApi = {
+  hasToken: () => localStorage.getItem(TOKEN_KEY) !== null,
+  /** Also logs out of the offices that the platform admin opened, but not of other logins to an office. */
+  logOut() {
+    localStorage.removeItem(TOKEN_KEY);
+    const officeTokens = Object.keys(localStorage).filter((key) => key.endsWith(`:${JWT_TOKEN_NAME}`));
+    for (const key of officeTokens) {
+      if (usernameOf(localStorage.getItem(key)) === "platform-admin") localStorage.removeItem(key);
+    }
+  },
+
+  async logIn(credentials: Credentials) {
+    const { token } = await request<{ token: string }>("POST", "/login", credentials);
+    localStorage.setItem(TOKEN_KEY, token);
+  },
+  async getOffices() {
+    return (await request<{ tenants: Office[] }>("GET", "/tenants")).tenants;
+  },
+  createOffice(office: OfficeFields & Credentials & { slug: string }) {
+    return request("POST", "/tenants", office);
+  },
+  updateOffice({ id, ...office }: Office) {
+    return request("PUT", `/tenants/${id}`, office);
+  },
+  setAdmin(id: string, credentials: Credentials) {
+    return request<void>("PUT", `/tenants/${id}/admin`, credentials);
+  },
+  /** Logs in to the office as its admin. This replaces another login to that office in this browser. */
+  async logInToOffice({ id, slug }: Office) {
+    const { token } = await request<{ token: string }>("POST", `/tenants/${id}/token`);
+    localStorage.setItem(storageKey(JWT_TOKEN_NAME, slug), token);
+  },
+};
