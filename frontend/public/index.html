@@ -25,10 +25,12 @@
     <meta property="og:image:alt" content="A table tennis table in an office, with two paddles, a ball and a trophy" />
     <meta name="twitter:card" content="summary_large_image" />
     <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
+      The app adds the manifest of the office when it knows the office, see helmet.tsx.
+      Do not add a manifest here: a phone would then see all offices as the same app.
+      The tags below open a page from the home screen without the browser bars.
     -->
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <!--
       Notice the use of %PUBLIC_URL% in the tags above.
       It will be replaced with the URL of the `public` folder during the build.

@@ -73,6 +73,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
         "Log in again if you have a user.",
         "Select your theme again on the settings page if you changed it.",
         "If you installed the app on your phone, install it again from the new address.",
+        "Each office is its own app on your phone. Open the office before you add it to the home screen.",
       ),
       text(
         "Before this change, each office had its own site and its own server. Now one site and one server serve all offices. The server finds the office in each request, and reads only the data of that office. A new office does not need a new deployment.",

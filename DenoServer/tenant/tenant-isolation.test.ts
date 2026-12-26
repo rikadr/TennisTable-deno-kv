@@ -68,6 +68,19 @@ Deno.test({
       });
     });
 
+    await t.step("each tenant is its own app on a phone", async () => {
+      const manifest = async (slug: string) =>
+        (await request("GET", `/t/${slug}/manifest.json?site=https%3A%2F%2Fexample.com`)).body;
+      const guest = await manifest("guest");
+      assertEquals(guest.name, "Guest");
+      assertEquals(guest.id, "https://example.com/guest/");
+      assertEquals(guest.start_url, "https://example.com/guest/dashboard");
+      assertEquals((await manifest("local")).id, "https://example.com/local/");
+
+      assertEquals((await request("GET", "/t/guest/manifest.json")).status, 400);
+      assertEquals((await request("GET", "/t/guest/manifest.json?site=javascript%3Aalert(1)")).status, 400);
+    });
+
     await t.step("an admin has no access to another tenant", async () => {
       const token = await adminToken("/t/local", "local", "boss");
 

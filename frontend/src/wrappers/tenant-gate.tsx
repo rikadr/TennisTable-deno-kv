@@ -27,7 +27,7 @@ async function loadTenant(slug: string): Promise<TenantResult> {
 export const TenantGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const slug = slugFromPath(window.location.pathname);
   if (!slug) {
-    // The installed phone app always starts here, see start_url in manifest.json.
+    // A phone app from before each office had its own app always starts here.
     const isInstalledApp = new URLSearchParams(window.location.search).has("installed");
     const latest = isInstalledApp ? loadRecentTenants()[0] : undefined;
     if (!latest) return <LandingPage />;
