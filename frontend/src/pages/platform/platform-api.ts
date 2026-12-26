@@ -1,5 +1,5 @@
 import { storageKey, TenantConfig } from "../../client/tenant/tenant";
-import { JWT_TOKEN_NAME } from "../../services/auth";
+import { JWT_TOKEN_NAME, parseJwt } from "../../services/auth";
 
 export type Office = TenantConfig & { id: string; status: "active" | "suspended" };
 export type OfficeFields = Omit<Office, "id" | "slug" | "status">;
@@ -26,9 +26,24 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
+function usernameOf(token: string | null): string | undefined {
+  try {
+    return parseJwt(token ?? "").username;
+  } catch {
+    return undefined;
+  }
+}
+
 export const platformApi = {
   hasToken: () => localStorage.getItem(TOKEN_KEY) !== null,
-  logOut: () => localStorage.removeItem(TOKEN_KEY),
+  /** Also logs out of the offices that the platform admin opened, but not of other logins to an office. */
+  logOut() {
+    localStorage.removeItem(TOKEN_KEY);
+    const officeTokens = Object.keys(localStorage).filter((key) => key.endsWith(`:${JWT_TOKEN_NAME}`));
+    for (const key of officeTokens) {
+      if (usernameOf(localStorage.getItem(key)) === "platform-admin") localStorage.removeItem(key);
+    }
+  },
 
   async logIn(credentials: Credentials) {
     const { token } = await request<{ token: string }>("POST", "/login", credentials);

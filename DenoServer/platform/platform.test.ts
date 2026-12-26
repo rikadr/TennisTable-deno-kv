@@ -1,5 +1,5 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
-import { request } from "../test-server.ts";
+import { request, storage } from "../test-server.ts";
 
 const office = {
   slug: "acme",
@@ -71,6 +71,7 @@ Deno.test({
       assertEquals(await create({ slug: "No spaces" }), 400);
       assertEquals(await create({ slug: "b", name: " " }), 400);
       assertEquals(await create({ slug: "b", gameLimitForRanked: -1 }), 400);
+      assertEquals(await create({ slug: "b", gameLimitForRanked: 1001 }), 400);
       assertEquals(await create({ slug: "b", password: "short" }), 400);
       assertEquals((await request("GET", "/t/b/config")).status, 404);
     });
@@ -96,11 +97,34 @@ Deno.test({
       assertEquals((await login("boss", "new-password")).status, 200);
     });
 
+    await t.step("makes an existing user an admin", async () => {
+      await request("POST", "/t/acme/user/sign-up", { body: { username: "player", password: "password" } });
+      const body = { username: "player", password: "new-password" };
+      assertEquals((await request("PUT", `/platform/tenants/${id}/admin`, { token, body })).status, 204);
+      const admin = (await login("player", "new-password")).body.token;
+      assertEquals((await request("GET", "/t/acme/user", { token: admin })).status, 200);
+    });
+
+    await t.step("no user of an office can have the name of the platform admin", async () => {
+      const body = { username: "platform-admin", password: "password" };
+      assertEquals((await request("POST", "/t/acme/user/sign-up", { body })).status, 409);
+    });
+
     await t.step("gives a token that works as admin of only that office", async () => {
       const { body } = await request("POST", `/platform/tenants/${id}/token`, { token });
       assertEquals((await request("GET", "/t/acme/user", { token: body.token })).status, 200);
       assertEquals((await request("GET", "/t/guest/user", { token: body.token })).status, 401);
       assertEquals((await request("GET", "/platform/tenants", { token: body.token })).status, 401);
+    });
+
+    await t.step("a removed platform admin loses access at once", async () => {
+      const getPlatformAdmin = storage.getPlatformAdmin;
+      storage.getPlatformAdmin = () => Promise.resolve(null);
+      try {
+        assertEquals((await request("GET", "/platform/tenants", { token })).status, 401);
+      } finally {
+        storage.getPlatformAdmin = getPlatformAdmin;
+      }
     });
   },
 });

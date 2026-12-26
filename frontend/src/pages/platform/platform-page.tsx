@@ -158,9 +158,12 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
   );
   const logIn = usePlatformMutation(platformApi.logInToOffice, () => window.location.assign(`/${office.slug}/admin`));
 
+  // One action at a time: the answer of an older action must not change a newer one.
+  const isBusy = update.isPending || setAdmin.isPending || logIn.isPending;
+  const clearErrors = () => [update, setAdmin, logIn].forEach((mutation) => mutation.reset());
+
   const toggle = (part: "edit" | "admin") => {
-    update.reset();
-    setAdmin.reset();
+    clearErrors();
     setOpen(open === part ? undefined : part);
   };
 
@@ -181,21 +184,35 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
       <div className="flex flex-wrap gap-2">
         <LoadingButton
           className={classNames(buttonClass, !isActive && "opacity-50")}
-          disabled={!isActive}
+          disabled={!isActive || isBusy}
           loading={logIn.isPending}
           loadingText="Opening..."
-          onClick={() => logIn.mutate(office)}
+          onClick={() => {
+            clearErrors();
+            logIn.mutate(office);
+          }}
         >
           Open as admin
         </LoadingButton>
-        <button className={buttonClass} aria-expanded={open === "edit"} onClick={() => toggle("edit")}>
+        <button
+          className={buttonClass}
+          disabled={isBusy}
+          aria-expanded={open === "edit"}
+          onClick={() => toggle("edit")}
+        >
           Edit
         </button>
-        <button className={buttonClass} aria-expanded={open === "admin"} onClick={() => toggle("admin")}>
-          Set admin
+        <button
+          className={buttonClass}
+          disabled={isBusy}
+          aria-expanded={open === "admin"}
+          onClick={() => toggle("admin")}
+        >
+          Add admin or reset password
         </button>
         <LoadingButton
           className={buttonClass}
+          disabled={isBusy}
           loading={update.isPending}
           onClick={() => {
             if (
@@ -204,6 +221,7 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
             ) {
               return;
             }
+            clearErrors();
             update.mutate({ ...office, status: isActive ? "suspended" : "active" });
           }}
         >
@@ -217,6 +235,7 @@ const OfficeCard: React.FC<{ office: Office }> = ({ office }) => {
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
+            clearErrors();
             update.mutate({ ...office, ...readOfficeFields(event.currentTarget) });
           }}
         >
@@ -271,6 +290,7 @@ const OfficeFieldInputs: React.FC<{ office?: Office }> = ({ office }) => (
       name="gameLimitForRanked"
       type="number"
       min={0}
+      max={1000}
       defaultValue={office?.gameLimitForRanked ?? 5}
     />
   </>

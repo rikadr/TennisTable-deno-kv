@@ -40,6 +40,6 @@ async function hasValidToken(authorization: string | null): Promise<boolean> {
   } catch {
     return false;
   }
-  // A removed platform admin loses access at once.
+  // A removed platform admin loses access to these routes at once.
   return (await storage.getPlatformAdmin(username)) !== null;
 }

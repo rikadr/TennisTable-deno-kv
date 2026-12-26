@@ -10,6 +10,7 @@ const RESERVED_SLUGS = new Set([
   "app",
   "assets",
   "help",
+  "local",
   "log-in",
   "login",
   "platform",
@@ -35,8 +36,8 @@ export function readSlug({ slug }: Input): string {
 
 export function readTenantFields(input: Input): Omit<Tenant, "id" | "slug" | "status"> {
   const { gameLimitForRanked } = input;
-  if (typeof gameLimitForRanked !== "number" || !Number.isInteger(gameLimitForRanked) || gameLimitForRanked < 0) {
-    throw new InputError("The game limit must be a whole number of 0 or more");
+  if (typeof gameLimitForRanked !== "number" || !Number.isInteger(gameLimitForRanked) || gameLimitForRanked < 0 || gameLimitForRanked > 1000) {
+    throw new InputError("The game limit must be a whole number from 0 to 1000");
   }
   return {
     name: readText(input, "name"),

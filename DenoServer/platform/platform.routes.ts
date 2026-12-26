@@ -1,6 +1,6 @@
 import * as bcrypt from "bcrypt";
 import { Context, Router } from "oak";
-import { authService } from "../auth-service/auth-service.ts";
+import { authService, PLATFORM_ADMIN_USERNAME } from "../auth-service/auth-service.ts";
 import { dbFor, storage } from "../db.ts";
 import type { Tenant } from "../db/database.ts";
 import { forgetTenant } from "../tenant/tenant.ts";
@@ -49,7 +49,14 @@ platformApi.post("/tenants", isPlatformAdmin, async (context) => {
   }
 
   await storage.createTenant(tenant);
-  await setTenantAdmin(tenant, admin);
+  try {
+    await setTenantAdmin(tenant, admin);
+  } catch (error) {
+    console.error("Failed to create the first admin", error);
+    context.response.status = 500;
+    context.response.body = { error: "The office is created, but it has no admin. Add the admin on the office." };
+    return;
+  }
   context.response.status = 201;
   context.response.body = { tenant };
 });
@@ -79,7 +86,7 @@ platformApi.post("/tenants/:id/token", isPlatformAdmin, async (context) => {
   const tenant = await findTenant(context, context.params.id);
   if (!tenant) return;
 
-  const token = await authService.createJwt(tenant.id, { username: "platform-admin", role: "admin" });
+  const token = await authService.createJwt(tenant.id, { username: PLATFORM_ADMIN_USERNAME, role: "admin" });
   context.response.body = { token };
 });
 

@@ -18,6 +18,17 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 INSERT INTO platform_admins (username, password)
 VALUES ('YOUR_USERNAME', extensions.crypt('YOUR_PASSWORD', extensions.gen_salt('bf', 10)));
 
+-- Stops the script if you did not write your own values.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM platform_admins
+    WHERE username = 'YOUR_' || 'USERNAME' OR password = extensions.crypt('YOUR_' || 'PASSWORD', password)
+  ) THEN
+    RAISE EXCEPTION 'Write your own username and password in the INSERT';
+  END IF;
+END $$;
+
 COMMIT;
 
 NOTIFY pgrst, 'reload schema';
