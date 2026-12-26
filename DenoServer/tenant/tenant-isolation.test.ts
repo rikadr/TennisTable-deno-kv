@@ -4,7 +4,6 @@ import { SignJWT } from "jose";
 const directory = await Deno.makeTempDir();
 Deno.env.set("SQLITE_DIRECTORY", directory);
 Deno.env.set("JWT_SECRET", "test-secret");
-Deno.env.set("CLIENT", "local");
 Deno.env.set("ENVIRONMENT", "test");
 Deno.env.set("SUPABASE_URL", "");
 Deno.env.set("SUPABASE_SECRET_KEY", "");
@@ -72,10 +71,9 @@ Deno.test({
       assertEquals(streams((await request("GET", "/t/guest/events")).body), ["b"]);
     });
 
-    await t.step("the routes without a prefix serve the tenant of CLIENT", async () => {
-      assertEquals(streams((await request("GET", "/events")).body), ["a"]);
-      assertEquals((await request("GET", "/live-game")).status, 204);
-      assertEquals((await request("GET", "/config")).status, 404);
+    await t.step("a route without a tenant gives 404", async () => {
+      assertEquals((await request("GET", "/events")).status, 404);
+      assertEquals((await request("POST", "/event", { body: playerEvent("c", 2000) })).status, 404);
     });
 
     await t.step("an unknown tenant gives 404", async () => {
@@ -112,7 +110,6 @@ Deno.test({
       const token = await adminToken("/t/local", "local", "boss");
 
       assertEquals((await request("GET", "/t/local/user", { token })).status, 200);
-      assertEquals((await request("GET", "/user", { token })).status, 200);
       assertEquals((await request("GET", "/t/guest/user", { token })).status, 401);
       assertEquals((await request("DELETE", "/t/guest/event", { token, body: { eventTime: 1000 } })).status, 403);
       assertEquals((await request("PUT", "/t/guest/live-game", { token, body: {} })).status, 403);
@@ -126,14 +123,13 @@ Deno.test({
       assertEquals((await request("POST", "/t/guest/user/sign-up", { body })).status, 200);
     });
 
-    await t.step("a token without a tenant works only for the tenant of CLIENT", async () => {
+    await t.step("a token without a tenant is not valid", async () => {
       const token = await new SignJWT({ username: "boss", role: "admin" })
         .setProtectedHeader({ alg: "HS256" })
         .setExpirationTime("1h")
         .sign(new TextEncoder().encode("test-secret"));
 
-      assertEquals((await request("GET", "/user", { token })).status, 200);
-      assertEquals((await request("GET", "/t/guest/user", { token })).status, 401);
+      assertEquals((await request("GET", "/t/local/user", { token })).status, 401);
     });
 
     await t.step("web socket messages stay inside their tenant", async () => {
@@ -145,13 +141,13 @@ Deno.test({
         return { socket, messages };
       };
       const local = await connect("/t/local/ws-updates");
-      const legacy = await connect("/ws-updates");
+      const local2 = await connect("/t/local/ws-updates");
       const guest = await connect("/t/guest/ws-updates");
 
       await request("POST", "/t/local/event", { body: playerEvent("d", 3000) });
-      await waitFor(() => local.messages.length === 3 && legacy.messages.length === 3);
+      await waitFor(() => local.messages.length === 3 && local2.messages.length === 3);
       assertEquals(local.messages[2], "latest-event:3000");
-      assertEquals(legacy.messages[2], "latest-event:3000");
+      assertEquals(local2.messages[2], "latest-event:3000");
 
       await request("POST", "/t/guest/event", { body: playerEvent("e", 4000) });
       await waitFor(() => guest.messages.length === 3);
@@ -161,7 +157,7 @@ Deno.test({
       assertEquals((await request("GET", "/t/guest/ws-list")).body.clients.length, 1);
       assertEquals((await request("GET", "/t/local/ws-list")).body.clients.length, 2);
 
-      for (const { socket } of [local, legacy, guest]) {
+      for (const { socket } of [local, local2, guest]) {
         socket.close();
       }
     });

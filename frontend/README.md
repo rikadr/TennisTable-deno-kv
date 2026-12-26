@@ -18,6 +18,8 @@ cp .env.example .env   # defaults point at a local backend on :8000
 npm start
 ```
 
+Open `http://localhost:3000/local`. The first part of the path is the tenant.
+
 Start the backend from `../DenoServer` with `deno task dev` (see its README),
 or point `REACT_APP_API_BASE_URL` at a deployed backend.
 
@@ -26,7 +28,6 @@ or point `REACT_APP_API_BASE_URL` at a deployed backend.
 | Variable                         | Purpose                                                                                                       |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `REACT_APP_API_BASE_URL`         | Backend base URL (local dev: `http://localhost:8000`)                                                         |
-| `REACT_APP_CLIENT`               | One client: `local`, `optio`, `skimore` or `deepinsight`. Unset: the tenant comes from the URL                |
 | `REACT_APP_REDIRECT_TO`          | Only on the old site of an office: its new address, for example `https://example.com/optio`                   |
 | `REACT_APP_ENV`                  | `local` enables local-only admin controls                                                                     |
 | `REACT_APP_IMAGE_KIT_PUBLIC_KEY` | ImageKit public key for profile picture uploads                                                               |

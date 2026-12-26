@@ -30,17 +30,9 @@ afterEach(() => {
   queryClient.clear();
   setTenant(undefined);
   localStorage.clear();
-  delete process.env.REACT_APP_CLIENT;
 });
 
 describe("TenantGate", () => {
-  it("renders the app at once in a build for one client", () => {
-    process.env.REACT_APP_CLIENT = "optio";
-    open("/dashboard");
-    expect(screen.getByText("App of no tenant")).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it("loads the tenant before it renders the app, and then lists it on the start page", async () => {
     fetchMock.mockReturnValue(answer(200, tenant));
     open("/optio/dashboard");

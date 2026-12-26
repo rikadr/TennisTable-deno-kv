@@ -23,13 +23,8 @@ async function loadTenant(slug: string): Promise<TenantResult> {
   return { status: "ok", tenant };
 }
 
-/**
- * Finds the tenant from the URL before the app renders. A build for one client
- * (REACT_APP_CLIENT is set) has no tenant in the URL and renders at once.
- */
+/** Finds the tenant from the URL before the app renders. */
 export const TenantGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  if (process.env.REACT_APP_CLIENT) return children;
-
   const slug = slugFromPath(window.location.pathname);
   if (!slug) {
     // The installed phone app always starts here, see start_url in manifest.json.

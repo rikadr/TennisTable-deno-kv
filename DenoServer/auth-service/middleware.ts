@@ -1,6 +1,5 @@
 import { jwtVerify } from "jose";
 import { Context, Middleware } from "oak";
-import { legacyTenantId } from "../db.ts";
 import { ContextState, JWT_SECRET, SessionUser } from "./auth-service.ts";
 import { Action, Auth, Resource } from "./auth-handler.ts";
 
@@ -54,9 +53,7 @@ async function verifyRequestToken(context: Context<ContextState>): Promise<Sessi
     throw new Error("Invalid token");
   }
 
-  // Tokens from before the tenant claim existed belong to the tenant of the CLIENT env var.
-  const tokenTenantId = payload.tenantId ?? legacyTenantId;
-  if (tokenTenantId !== context.state.tenantId) {
+  if (payload.tenantId !== context.state.tenantId) {
     throw new Error("Invalid token");
   }
 

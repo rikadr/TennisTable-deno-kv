@@ -68,7 +68,6 @@ export const optioPlayersByName = {
   Michael: "nbn4DSc5Zj",
 } as const;
 export class OptioClient implements ClientConfig {
-  id = process.env.REACT_APP_CLIENT;
   name = "Optio";
   theme = Theme.CLIENT_OPTIO;
   logo = new GuestClient().logo;

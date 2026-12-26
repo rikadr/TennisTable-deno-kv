@@ -29,7 +29,7 @@ describe("tenant", () => {
     expect(["", "-a", "a--b", "a_b", "A", "a/b", "%"].some(isValidSlug)).toBe(false);
   });
 
-  it("changes nothing in a build for one client", () => {
+  it("adds nothing before the tenant is known", () => {
     expect(apiUrl("/events")).toBe("http://localhost:8000/events");
     expect(tenantBasePath()).toBe("");
     expect(storageKey("key")).toBe("key");
