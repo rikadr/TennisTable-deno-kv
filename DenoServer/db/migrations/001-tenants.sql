@@ -18,13 +18,14 @@ CREATE TABLE tenants (
 INSERT INTO tenants (id, slug, name, title, favicon, theme, game_limit_for_ranked) VALUES
   ('optio',       'optio',       'Optio',       'Tennis🏆💔Table',            '🏓', 'optio',       30),
   ('skimore',     'skimore',     'Skimore',     'SKIMORE - Ping pong klubb', '❄',  'skimore',     5),
-  ('asplanviak',  'asplanviak',  'Asplan Viak', 'Asplan Viak - bordtennis',  '🏙️', 'asplanviak',  5),
   ('deepinsight', 'deepinsight', 'Deepinsight', 'Deepinsight - bordtennis',  '🔮', 'deepinsight', 5);
 
 -- Clients that have data but are not in the list above get the default look.
+-- Asplan Viak is no longer a client. Its data stays, but it gets no tenant.
 INSERT INTO tenants (id, slug, name)
 SELECT client_id, trim(BOTH '-' FROM regexp_replace(lower(client_id), '[^a-z0-9]+', '-', 'g')), client_id
 FROM (SELECT client_id FROM events UNION SELECT client_id FROM users) AS clients
+WHERE client_id <> 'asplanviak'
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;
