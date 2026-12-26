@@ -39,6 +39,11 @@ The backend is the "Vault". It is a **Thin Server** designed to be simple, fast,
   outside a request, for example in a cron job.
 - A login token holds the tenant id. A token from another tenant is not valid.
 - A broadcast needs a tenant id and goes only to the clients of that tenant.
+- `POST /offices` in `tenant/offices.routes.ts` is the public sign-up of a new
+  tenant. It has no limit on the number of tenants. A platform admin can suspend
+  a tenant.
+- The slug of a tenant never changes. New frontend paths next to `/:slug` must be
+  in `RESERVED_SLUGS` in `tenant/tenant-input.ts`.
 
 ## Platform admins
 - The routes in `platform/` manage the tenants. They start with `/platform` and
@@ -46,8 +51,6 @@ The backend is the "Vault". It is a **Thin Server** designed to be simple, fast,
 - Platform admins are in the `platform_admins` table. A platform token has its
   own audience: it does not work on tenant routes, and a tenant token does not
   work on platform routes.
-- The slug of a tenant never changes. New frontend paths next to `/:slug` must be
-  in `RESERVED_SLUGS` in `platform/tenant-input.ts`.
 
 ## Workflows
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { loadRecentTenants } from "../../client/tenant/recent-tenants";
 import { isValidSlug } from "../../client/tenant/tenant";
+import { CreateOffice } from "./create-office";
 
 /** The start page of the shared app. It is outside the router, because the router needs a tenant. */
 export const LandingPage: React.FC<{ message?: string }> = ({ message }) => {
@@ -77,6 +78,8 @@ export const LandingPage: React.FC<{ message?: string }> = ({ message }) => {
         </div>
         {error && <p role="alert">{error}</p>}
       </form>
+
+      <CreateOffice />
     </main>
   );
 };

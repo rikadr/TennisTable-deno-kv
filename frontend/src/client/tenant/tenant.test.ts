@@ -1,7 +1,16 @@
 import { getClientConfig, Theme } from "../client-config/get-client-config";
 import { TennisTable } from "../client-db/tennis-table";
 import { session } from "../../services/auth";
-import { apiUrl, isValidSlug, setTenant, slugFromPath, storageKey, tenantBasePath, TenantConfig } from "./tenant";
+import {
+  apiUrl,
+  isValidSlug,
+  setTenant,
+  slugFromPath,
+  storageKey,
+  tenantBasePath,
+  TenantConfig,
+  slugFromName,
+} from "./tenant";
 
 const optio: TenantConfig = {
   slug: "optio",
@@ -75,4 +84,12 @@ describe("tenant", () => {
     expect(config.logo).toBeDefined();
     expect(config.snow).toBe(false);
   });
+});
+
+it.each([
+  ["Blåbær Øl AS", "blabaer-ol-as"],
+  ["  Café & Co. ", "cafe-co"],
+  ["🏓", ""],
+])("makes the address of the office %s", (name, slug) => {
+  expect(slugFromName(name)).toBe(slug);
 });

@@ -39,6 +39,8 @@ export const LoginPage: React.FC = () => {
           <label htmlFor="username">Username</label>
           <input
             type="text"
+            autoComplete="username"
+            autoCapitalize="none"
             className="rounded-md ring-1 ring-gray-300 shadow bg-gray-200 text-gray-800 ml-2 p-1"
             id="username"
           />

@@ -31,6 +31,19 @@ export function isValidSlug(slug: string): boolean {
   return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
 }
 
+/** An address for an office with this name, for example "Blåbær AS" gives "blabaer-as". */
+export function slugFromName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/æ/g, "ae")
+    .replace(/ø/g, "o")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 40)
+    .replace(/^-|-$/g, "");
+}
+
 /** The part of the path that all pages of the tenant have before their route. */
 export function tenantBasePath(): string {
   return currentTenant ? `/${currentTenant.slug}` : "";

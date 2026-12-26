@@ -1,6 +1,26 @@
+import type { Context, Middleware } from "oak";
+import { PLATFORM_ADMIN_USERNAME } from "../auth-service/auth-service.ts";
 import type { Tenant } from "../db/database.ts";
 
-export class InputError extends Error {}
+/** An error that the caller can correct. The answer has the message. */
+export class InputError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 409 = 400,
+  ) {
+    super(message);
+  }
+}
+
+export const answerInputErrors: Middleware = async (context, next) => {
+  try {
+    await next();
+  } catch (error) {
+    if (!(error instanceof InputError)) throw error;
+    context.response.status = error.status;
+    context.response.body = { error: error.message };
+  }
+};
 
 /** Paths of the frontend and names that can become paths later. */
 const RESERVED_SLUGS = new Set([
@@ -24,6 +44,14 @@ const RESERVED_SLUGS = new Set([
 
 type Input = Record<string, unknown>;
 
+export async function readBody(context: Context): Promise<Input> {
+  const body = await context.request.body.json().catch(() => null);
+  if (typeof body !== "object" || body === null) {
+    throw new InputError("The request needs a JSON body");
+  }
+  return body;
+}
+
 export function readSlug({ slug }: Input): string {
   if (typeof slug !== "string" || slug.length > 40 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
     throw new InputError("The address can only have lower case letters, numbers and single hyphens");
@@ -36,7 +64,12 @@ export function readSlug({ slug }: Input): string {
 
 export function readTenantFields(input: Input): Omit<Tenant, "id" | "slug" | "status"> {
   const { gameLimitForRanked } = input;
-  if (typeof gameLimitForRanked !== "number" || !Number.isInteger(gameLimitForRanked) || gameLimitForRanked < 0 || gameLimitForRanked > 1000) {
+  if (
+    typeof gameLimitForRanked !== "number" ||
+    !Number.isInteger(gameLimitForRanked) ||
+    gameLimitForRanked < 0 ||
+    gameLimitForRanked > 1000
+  ) {
     throw new InputError("The game limit must be a whole number from 0 to 1000");
   }
   return {
@@ -60,10 +93,14 @@ export function readCredentials(input: Input): { username: string; password: str
   if (typeof password !== "string" || password.length < 8) {
     throw new InputError("The password must have 8 characters or more");
   }
-  return { username: readText(input, "username"), password };
+  const username = readText(input, "username");
+  if (username === PLATFORM_ADMIN_USERNAME) {
+    throw new InputError("This username is reserved");
+  }
+  return { username, password };
 }
 
-function readText(input: Input, key: string): string {
+export function readText(input: Input, key: string): string {
   const value = input[key];
   if (typeof value !== "string" || !value.trim() || value.length > 100) {
     throw new InputError(`The ${key} must have 1 to 100 characters`);
