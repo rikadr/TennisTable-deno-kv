@@ -4,6 +4,8 @@ import { DEMO_SLUG } from "../../client/demo/demo-tenant";
 import { TennisTable } from "../../client/client-db/tennis-table";
 import { Predictions } from "../../client/client-db/predictions";
 import { inputClass } from "../../common/form-field";
+import expectedLeaderboardImage from "../../img/start-page/expected-leaderboard.webp";
+import expectedScoreImage from "../../img/start-page/expected-score.webp";
 
 const HOW_IT_WORKS: { title: string; text: string }[] = [
   {
@@ -21,6 +23,23 @@ const HOW_IT_WORKS: { title: string; text: string }[] = [
   {
     title: "It looks ahead in tournaments",
     text: "See the chance of each player to win the tournament, and the round where each player will most likely go out.",
+  },
+];
+
+const EXPECTED: { title: string; text: string; image: string; height: number; alt: string }[] = [
+  {
+    title: "The expected leaderboard",
+    text: "Compare the leaderboard of today with the one the model expects. The lines show who is too high, and who is too low.",
+    image: expectedLeaderboardImage,
+    height: 958,
+    alt: "The leaderboard of today next to the expected leaderboard. Noah goes from number 9 to number 6.",
+  },
+  {
+    title: "Your expected score",
+    text: "The score graph of each player can also show the expected score after each game. When the thin white line is higher, you are better than your score.",
+    image: expectedScoreImage,
+    height: 819,
+    alt: "The score of Noah over time, with a thin white line for the expected score, which is 133 points higher today",
   },
 ];
 
@@ -51,6 +70,35 @@ export const PredictionSection: React.FC<{ className?: string; headingClass?: st
         </div>
       ))}
     </dl>
+    <div className="mt-20 md:mt-28 max-w-2xl">
+      <h2 className={headingClass}>See who is better than their rank</h2>
+      <p className="mt-4 text-lg font-normal">
+        A score also depends on who you play, and how often. The expected score removes that effect. It is the score you
+        would have if all ranked players played each other the same number of times.
+      </p>
+    </div>
+    <div className="mt-10 grid gap-x-16 gap-y-14 md:grid-cols-2">
+      {EXPECTED.map(({ title, text, image, height, alt }) => (
+        <div key={title} className="max-w-md">
+          <h3 className="text-2xl font-bold">{title}</h3>
+          <p className="mt-3 text-lg font-normal md:min-h-[8.75rem] lg:min-h-0">{text}</p>
+          <img
+            src={image}
+            width={640}
+            height={height}
+            alt={alt}
+            loading="lazy"
+            className="mt-6 w-full h-auto rounded-2xl"
+          />
+        </div>
+      ))}
+    </div>
+    <a
+      href={`/${DEMO_SLUG}/simulations/expected-leaderboard`}
+      className="mt-8 inline-block py-2 text-lg font-semibold underline underline-offset-4 hover:opacity-80"
+    >
+      See the expected leaderboard in the demo
+    </a>
   </div>
 );
 
