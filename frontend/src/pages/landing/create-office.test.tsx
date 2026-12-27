@@ -21,7 +21,6 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 describe("CreateOffice", () => {
   it("makes the address from the name until the user writes an address", () => {
     render(<LandingPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Create a new office" }));
     type("Name of the office", "Blåbær AS");
     expect(screen.getByDisplayValue("blabaer-as")).toBeInTheDocument();
     fireEvent.change(screen.getByDisplayValue("blabaer-as"), { target: { value: "Berry" } });
@@ -31,7 +30,6 @@ describe("CreateOffice", () => {
 
   function fillIn() {
     render(<LandingPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Create a new office" }));
     type("Name of the office", "Acme");
     type("Username", "boss");
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "password" } });

@@ -7,6 +7,7 @@ import { PingPongLoader } from "../common/ping-loader";
 import { useAutoSeedTournaments } from "../hooks/use-auto-seed-tournaments";
 import { useAchievementsSnapshot } from "../hooks/use-achievements-snapshot";
 import { apiUrl, storageKey } from "../client/tenant/tenant";
+import { isDemo } from "../client/demo/demo-tenant";
 
 export const EVENTS_LOCAL_STORAGE_KEY = "tennis-table-events";
 export const EVENTS_CACHE_TIMESTAMP_KEY = "tennis-table-events-cache-time";
@@ -27,7 +28,8 @@ export function useEventDb() {
       const FORCE_INVALIDATE_BEFORE = new Date("2026-02-23T00:00:00Z").getTime();
 
       let storedEvents: EventType[] = [];
-      let shouldClearCache = false;
+      // The demo has its own store, and a new tab starts with new events.
+      let shouldClearCache = isDemo();
 
       try {
         const storedTimestamp = localStorage.getItem(CACHE_TIMESTAMP_KEY);

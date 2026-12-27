@@ -42,6 +42,21 @@ const list = (...items: string[]): ChangelogBlock => ({ kind: "list", items });
  */
 export const CHANGELOG_POSTS: ChangelogPost[] = [
   {
+    slug: "demo-office",
+    title: "A demo office to try the app",
+    date: "2026-12-27",
+    tags: ["new-feature"],
+    summary: "Open `officepong.vercel.app/demo` to try the app without an office. You do not log in.",
+    body: [
+      text("The demo has 10 players, 6 months of games, and 3 tournaments. The data is not real."),
+      list(
+        "You can add players and games. The changes stay in your browser tab.",
+        "A new tab starts the demo again.",
+        "The new start page at `officepong.vercel.app` shows the main features and has a link to the demo.",
+      ),
+    ],
+  },
+  {
     slug: "create-your-own-office",
     title: "Create a new office on the start page",
     date: "2026-12-26",
@@ -49,7 +64,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
     summary: "Anyone can now create an office for a new group of players. The office works immediately.",
     body: [
       text(
-        'Open `officepong.vercel.app` and select "Create a new office". Write the name of the office, and a username and a password for the first admin.',
+        'Open `officepong.vercel.app` and go to "Create your office". Write the name of the office, and a username and a password for the first admin.',
       ),
       list(
         "Each office has its own players, games, leaderboard, seasons and tournaments.",

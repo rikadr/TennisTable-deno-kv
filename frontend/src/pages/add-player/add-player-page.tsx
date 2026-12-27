@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { isDemo } from "../../client/demo/demo-tenant";
 import ConfettiExplosion from "react-confetti-explosion";
 import { queryClient } from "../../common/query-client";
 import { newId } from "../../common/nani-id";
@@ -64,7 +65,9 @@ export const AddPlayerPage: React.FC = () => {
     addEventMutation.mutate(event, {
       onSuccess: () => {
         eventsRefresh.current = queryClient.invalidateQueries();
-        setCurrentStep(3);
+        // The demo has no place to keep a picture.
+        if (isDemo()) goToPlayerPage();
+        else setCurrentStep(3);
       },
       onError(error) {
         setErrorMessage(error.message);

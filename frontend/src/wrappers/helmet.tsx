@@ -1,6 +1,7 @@
 import React from "react";
 import { Helmet } from "react-helmet-async";
 import { getClientConfig } from "../client/client-config/get-client-config";
+import { isDemo } from "../client/demo/demo-tenant";
 import { apiUrl, getTenant } from "../client/tenant/tenant";
 
 export const HelmetSetter: React.FC = () => {
@@ -15,7 +16,7 @@ export const HelmetSetter: React.FC = () => {
       />
       {/* The app on the home screen of a phone. Each office is its own app. */}
       {tenant && <meta name="apple-mobile-web-app-title" content={tenant.name} />}
-      {tenant && (
+      {tenant && !isDemo() && (
         <link rel="manifest" href={apiUrl(`/manifest.json?site=${encodeURIComponent(window.location.origin)}`)} />
       )}
     </Helmet>

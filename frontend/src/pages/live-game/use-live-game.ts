@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { httpClient } from "../../common/http-client";
+import { apiFetch, httpClient } from "../../common/http-client";
 import { emptyLiveGame, LiveGameState } from "./live-game-types";
 import { queryClient } from "../../common/query-client";
 import { apiUrl } from "../../client/tenant/tenant";
@@ -20,7 +20,7 @@ export function useLiveGameQuery(options?: {
     enabled: options?.enabled ?? true,
     queryKey: LIVE_GAME_QUERY_KEY,
     queryFn: async () => {
-      const res = await fetch(apiUrl("/live-game"));
+      const res = await apiFetch(apiUrl("/live-game"));
       if (!res.ok) {
         throw new Error(`HTTP error ${res.status}: ${res.statusText}`);
       }

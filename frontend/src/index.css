@@ -13,6 +13,16 @@
   }
 }
 
+/* The start page: a blue table with white lines and an orange ball. */
+.theme-start {
+  --color-primary-text: 255, 255, 255;
+  --color-primary-background: 20, 78, 156;
+  --color-secondary-text: 13, 30, 56;
+  --color-secondary-background: 255, 255, 255;
+  --color-tertiary-text: 13, 30, 56;
+  --color-tertiary-background: 255, 153, 51;
+}
+
 .theme-easter {
   --color-primary-text: 255, 225, 0;
   --color-primary-background: 99, 103, 79;

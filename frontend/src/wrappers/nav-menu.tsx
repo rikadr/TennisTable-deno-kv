@@ -2,6 +2,7 @@ import { CloseButton, Popover, PopoverButton, PopoverPanel } from "@headlessui/r
 import React, { useEffect } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { classNames } from "../common/class-names";
+import { isDemo } from "../client/demo/demo-tenant";
 import { session } from "../services/auth";
 import pumpkinLogo from "../img/halloween/tennis-table.png";
 import easterLogo from "../img/easter/easter-tennis-table.png";
@@ -69,7 +70,7 @@ export const NavMenu: React.FC = () => {
           <p className={menuItemTextClassNames}>Log Out</p>
         </CloseButton>,
       );
-    } else {
+    } else if (!isDemo()) {
       list.push(
         <CloseButton key={list.length} as={Link} to="/log-in" className={menuItemWrapperClassNames}>
           <p className={menuItemTextClassNames}>Log In</p>
@@ -156,6 +157,15 @@ export const NavMenu: React.FC = () => {
           }}
         </Popover>
       </div>
+      {/* The pages that add a player, or add or edit a game, use the full height below the menu. */}
+      {isDemo() && !/^\/(add-|game\/edit)/.test(pathname) && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 px-4 py-1 text-sm bg-tertiary-background text-tertiary-text">
+          <span>This is a demo. Your changes stay in this browser tab.</span>
+          <a href="/#create-office" className="py-1 font-semibold underline">
+            Create your own office
+          </a>
+        </div>
+      )}
       <div className="mt-4 mb-24">
         <Outlet />
       </div>

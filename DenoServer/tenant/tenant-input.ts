@@ -29,6 +29,8 @@ const RESERVED_SLUGS = new Set([
   "api",
   "app",
   "assets",
+  // The demo runs in the browser, and needs no office on the server.
+  "demo",
   "help",
   "local",
   "log-in",

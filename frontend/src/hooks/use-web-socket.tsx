@@ -28,7 +28,8 @@ function toWebSocketUrl(url: string): string {
 }
 
 export const useWebSocket = (
-  url: string,
+  /** Undefined opens no connection. */
+  url: string | undefined,
   { onMessage, onClose }: { onMessage?: (message: string) => void; onClose?: () => void },
 ) => {
   const [webSocket, setWebSocket] = useState<WebSocket>();
@@ -50,6 +51,7 @@ export const useWebSocket = (
   }
 
   useEffect(() => {
+    if (url === undefined) return;
     const socketUrl = toWebSocketUrl(url);
     let isMounted = true;
 

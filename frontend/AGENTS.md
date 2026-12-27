@@ -59,7 +59,12 @@ renders. Locally, use `/local` or `/guest`.
 `/platform` is not a tenant. It is the page where a platform admin manages all
 offices, in `pages/platform/`. It renders without `TenantGate`, and has its own router.
 
-- **API calls:** use `apiUrl("/events")`. Do not read
+`/demo` is an office that is only in the browser, in `client/demo/`. It has no data on
+the server, and the server reserves the address. `/` is the home page, in
+`pages/landing/`. Its pictures in `img/start-page/` are screenshots of the demo.
+
+- **API calls:** use `apiUrl("/events")` with `httpClient` or `apiFetch`, not with
+  `fetch`. They answer the requests of the demo in the browser. Do not read
   `REACT_APP_API_BASE_URL` in a component.
 - **Browser storage:** use `storageKey("my-key")` for each key. The hooks in
   `src/hooks/use-local-storage.tsx` and `use-session-storage.tsx` do this for

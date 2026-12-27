@@ -34,7 +34,6 @@ async function createOffice(office: NewOffice) {
 }
 
 export const CreateOffice: React.FC = () => {
-  const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
   // Undefined until the user writes an address. Until then it follows the name.
   const [ownSlug, setOwnSlug] = useState<string>();
@@ -52,17 +51,9 @@ export const CreateOffice: React.FC = () => {
     queryClient,
   );
 
-  if (!isOpen) {
-    return (
-      <button className="underline" onClick={() => setIsOpen(true)}>
-        Create a new office
-      </button>
-    );
-  }
-
   return (
     <form
-      className="w-full max-w-sm flex flex-col gap-4 rounded-lg p-4 bg-secondary-background text-secondary-text"
+      className="flex flex-col gap-4 rounded-2xl p-5 xs:p-6 bg-secondary-background text-secondary-text"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -74,13 +65,11 @@ export const CreateOffice: React.FC = () => {
         });
       }}
     >
-      <h2 className="text-xl font-bold">Create a new office</h2>
       <Field
         label="Name of the office"
         value={name}
         onChange={(event) => setName(event.target.value)}
         maxLength={100}
-        autoFocus
       />
       <Field
         label="Address"
