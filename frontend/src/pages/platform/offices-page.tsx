@@ -1,8 +1,9 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { classNames } from "../../common/class-names";
 import { RelativeTime } from "../../common/date-utils";
 import { ErrorText } from "../../common/form-field";
 import { useLocalStorage } from "../../hooks/use-local-storage";
+import { useMediaQuery } from "../../hooks/use-media-query";
 import { Office, platformApi } from "./platform-api";
 import { OfficeIcon, panelClass, primaryButton, secondaryButton, SuspendedBadge } from "./platform-ui";
 import { OFFICE_SORTS, sortOffices } from "./sort-offices";
@@ -10,6 +11,7 @@ import { useOffices } from "./use-offices";
 
 export const OfficesPage: React.FC<{ onLogOut: () => void }> = ({ onLogOut }) => {
   const offices = useOffices();
+  const isWide = useMediaQuery("(min-width: 768px)");
   const [storedSort, setSort] = useLocalStorage("platform-sort", OFFICE_SORTS[0]);
   const sort = OFFICE_SORTS.includes(storedSort) ? storedSort : OFFICE_SORTS[0];
   return (
@@ -40,13 +42,12 @@ export const OfficesPage: React.FC<{ onLogOut: () => void }> = ({ onLogOut }) =>
               ))}
             </select>
           </label>
-          <div className={classNames(panelClass, "divide-y divide-primary-text/10 overflow-hidden")}>
-            <ColumnTitles />
-            <ul className="divide-y divide-primary-text/10">
-              {sortOffices(offices.data, sort).map((office) => (
-                <OfficeRow key={office.id} office={office} />
-              ))}
-            </ul>
+          <div className={classNames(panelClass, "overflow-hidden")}>
+            {isWide ? (
+              <OfficeTable offices={sortOffices(offices.data, sort)} />
+            ) : (
+              <OfficeList offices={sortOffices(offices.data, sort)} />
+            )}
           </div>
         </>
       )}
@@ -54,28 +55,73 @@ export const OfficesPage: React.FC<{ onLogOut: () => void }> = ({ onLogOut }) =>
   );
 };
 
-/** On a wide screen the list looks like a table. The header and all rows have the same columns. */
-const columns = "lg:grid lg:grid-cols-[minmax(0,1fr)_10rem_10rem_3.5rem_3.5rem_4.5rem] lg:gap-4";
-
-const cell = "hidden lg:block text-sm whitespace-nowrap";
-
-const ColumnTitles: React.FC = () => (
-  <div className={classNames("hidden px-4 py-3 text-sm opacity-70", columns)}>
-    <span>Office</span>
-    <span>Last activity</span>
-    <span>Created</span>
-    <span className="text-right">Players</span>
-    <span className="text-right">Games</span>
-  </div>
-);
-
-const OfficeRow: React.FC<{ office: Office }> = ({ office }) => {
-  const created = <PastTime time={Date.parse(office.createdAt)} />;
+const OfficeTable: React.FC<{ offices: Office[] }> = ({ offices }) => {
+  const navigate = useNavigate();
   return (
-    <li className={classNames("relative flex items-center gap-4 p-4 hover:bg-primary-text/5", columns)}>
-      <div className="grow min-w-0 flex items-center gap-4">
+    <table className="w-full border-collapse">
+      <thead className="border-b border-primary-text/10">
+        <tr>
+          <th className="py-3 px-4 text-left font-semibold">Office</th>
+          <th className={classNames(hugCell, "text-left font-light")}>Last activity</th>
+          <th className={classNames(hugCell, "text-left font-light")}>Created</th>
+          <th className={classNames(hugCell, "text-right font-light")}>Players</th>
+          <th className={classNames(hugCell, "text-right font-light")}>Games</th>
+          <th className={hugCell}></th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-primary-text/10">
+        {offices.map((office) => (
+          <tr
+            key={office.id}
+            className="cursor-pointer font-light hover:bg-primary-text/5 transition-colors"
+            onClick={() => navigate(`/offices/${office.slug}`)}
+          >
+            <td className="py-3 px-4 w-full max-w-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <OfficeIcon office={office} />
+                {/* The link is for the keyboard and for a new tab. The row opens the same page. */}
+                <Link
+                  to={`/offices/${office.slug}`}
+                  className="truncate font-semibold"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {office.name}
+                </Link>
+                {office.status === "suspended" && <SuspendedBadge />}
+              </div>
+            </td>
+            <td className={hugCell}>
+              {office.latestEventTime ? (
+                <RelativeTime date={pastDate(office.latestEventTime)} variant="auto" />
+              ) : (
+                "None"
+              )}
+            </td>
+            <td className={hugCell}>
+              <RelativeTime date={pastDate(Date.parse(office.createdAt))} variant="auto" />
+            </td>
+            <td className={classNames(hugCell, "text-right")}>{office.playerCount}</td>
+            <td className={classNames(hugCell, "text-right")}>{office.gameCount}</td>
+            <td className={classNames(hugCell, "pr-4")} onClick={(event) => event.stopPropagation()}>
+              {office.status === "active" && <VisitLink office={office} />}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+};
+
+/** For short values. The column is as wide as its widest value. */
+const hugCell = "py-3 px-3 w-[1%] whitespace-nowrap text-sm";
+
+/** For a phone, where a table is too wide. */
+const OfficeList: React.FC<{ offices: Office[] }> = ({ offices }) => (
+  <ul className="divide-y divide-primary-text/10">
+    {offices.map((office) => (
+      <li key={office.id} className="relative flex items-center gap-4 p-4 hover:bg-primary-text/5">
         <OfficeIcon office={office} />
-        <div className="min-w-0">
+        <div className="grow min-w-0">
           <div className="flex items-center gap-2">
             {/* The link covers the full row. The visit button is above it. */}
             <Link to={`/offices/${office.slug}`} className="truncate font-semibold after:absolute after:inset-0">
@@ -83,28 +129,29 @@ const OfficeRow: React.FC<{ office: Office }> = ({ office }) => {
             </Link>
             {office.status === "suspended" && <SuspendedBadge />}
           </div>
-          <div className="text-sm opacity-70 lg:hidden">
+          <div className="text-sm opacity-70">
             <p>
               <LatestActivity office={office} />
             </p>
-            <p>Created {created}</p>
+            <p>
+              Created <PastTime time={Date.parse(office.createdAt)} />
+            </p>
             <OfficeCounts office={office} />
           </div>
         </div>
-      </div>
-      <span className={cell}>{office.latestEventTime ? <PastTime time={office.latestEventTime} /> : "None yet"}</span>
-      <span className={cell}>{created}</span>
-      <span className={classNames(cell, "text-right tabular-nums")}>{office.playerCount}</span>
-      <span className={classNames(cell, "text-right tabular-nums")}>{office.gameCount}</span>
-      {office.status === "active" && <VisitLink office={office} />}
-    </li>
-  );
-};
+        {office.status === "active" && <VisitLink office={office} />}
+      </li>
+    ))}
+  </ul>
+);
 
-/** Never in the future, because the clock of the device that added an event can be fast. */
+/** The clock of the device that added an event can be fast. A time that is not in the past shows as "in ...". */
+const pastDate = (time: number) => new Date(Math.min(time, Date.now() - 1));
+
+/** For the middle of a sentence. */
 const PastTime: React.FC<{ time: number }> = ({ time }) => (
   <span className="lowercase">
-    <RelativeTime date={new Date(Math.min(time, Date.now()))} />
+    <RelativeTime date={pastDate(time)} />
   </span>
 );
 

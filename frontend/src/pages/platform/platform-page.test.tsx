@@ -20,10 +20,20 @@ const office = {
 const answer = (status: number, body: unknown) =>
   Promise.resolve({ status, ok: status < 300, json: () => Promise.resolve(body) } as Response);
 
+const setScreen = (screen: "phone" | "wide") => {
+  window.matchMedia = () =>
+    ({
+      matches: screen === "wide",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList;
+};
+
 let fetchMock: jest.Mock;
 beforeEach(() => {
   fetchMock = jest.fn();
   global.fetch = fetchMock;
+  setScreen("phone");
   window.scrollTo = jest.fn();
   window.history.replaceState(null, "", "/platform");
 });
@@ -105,9 +115,9 @@ describe("PlatformPage", () => {
     });
     const tenants = [
       make("Empty", "2026-12-04T00:00:00Z", null, [0, 0]),
-      make("Bravo", "2026-12-02T00:00:00Z", 9000, [5, 90]),
-      make("alfa", "2026-12-03T00:00:00Z", 7000, [7, 10]),
-      make("Delta", "2026-12-01T00:00:00Z", 8000, [5, 50]),
+      make("Bravo", "2026-12-02T00:00:00Z", 9000, [5, 10]),
+      make("alfa", "2026-12-03T00:00:00Z", 7000, [5, 90]),
+      make("Delta", "2026-12-01T00:00:00Z", 8000, [7, 50]),
     ];
     fetchMock.mockReturnValue(answer(200, { tenants }));
     const { unmount } = render(<PlatformPage />);
@@ -120,9 +130,9 @@ describe("PlatformPage", () => {
     const expected = {
       Oldest: ["Delta", "Bravo", "alfa", "Empty"],
       Newest: ["Empty", "alfa", "Bravo", "Delta"],
-      Players: ["alfa", "Bravo", "Delta", "Empty"],
+      Players: ["Delta", "alfa", "Bravo", "Empty"],
       Name: ["alfa", "Bravo", "Delta", "Empty"],
-      Games: ["Bravo", "Delta", "alfa", "Empty"],
+      Games: ["alfa", "Delta", "Bravo", "Empty"],
     };
     for (const [sort, order] of Object.entries(expected)) {
       fireEvent.change(dropdown, { target: { value: sort } });
@@ -132,6 +142,47 @@ describe("PlatformPage", () => {
     unmount();
     render(<PlatformPage />);
     expect(await screen.findByLabelText("Sort by")).toHaveValue("Games");
+  });
+
+  it("uses the default sort when the stored sort does not exist", async () => {
+    localStorage.setItem("platform_token", "abc");
+    localStorage.setItem("platform-sort", "Colour");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office, { ...office, id: "2", name: "Other" }] }));
+    render(<PlatformPage />);
+    expect(await screen.findByLabelText("Sort by")).toHaveValue("Last activity");
+  });
+
+  it("is a table on a wide screen, and a click on a row opens the office", async () => {
+    setScreen("wide");
+    localStorage.setItem("platform_token", "abc");
+    const day = 24 * 3600_000;
+    const old = {
+      ...office,
+      latestEventTime: Date.now() - 3 * day,
+      createdAt: new Date(Date.now() - 9 * day).toISOString(),
+    };
+    fetchMock.mockReturnValue(answer(200, { tenants: [old] }));
+    render(<PlatformPage />);
+
+    expect((await screen.findAllByRole("columnheader")).map((cell) => cell.textContent)).toEqual([
+      "Office",
+      "Last activity",
+      "Created",
+      "Players",
+      "Games",
+      "",
+    ]);
+    const cells = screen.getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells).toEqual([
+      expect.stringContaining("Acme"),
+      expect.stringContaining("3 days ago"),
+      expect.stringContaining("9 days ago"),
+      "12",
+      "1",
+      "Visit",
+    ]);
+    fireEvent.click(screen.getByText("12"));
+    expect(window.location.pathname).toBe("/platform/offices/acme");
   });
 
   it("suspends an office from its page, only after a confirmation", async () => {
