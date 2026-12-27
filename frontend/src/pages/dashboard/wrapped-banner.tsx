@@ -1,7 +1,9 @@
 import React, { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { TennisTable } from "../../client/client-db/tennis-table";
 import { wrappedYearAt } from "../../client/client-db/wrapped";
 import { useEventDbContext } from "../../wrappers/event-db-context";
+import { leagueWrappedPath } from "../wrapped/league-wrapped-slides";
 
 /** The banner shows in December and January: the months when the Wrapped of a year is new. */
 export function isWrappedSeason(time: number): boolean {
@@ -25,12 +27,16 @@ export const WrappedBanner: React.FC = () => {
   if (year === undefined) return null;
 
   return (
-    <div className="w-full rounded-lg px-3 py-2 text-white shadow-lg bg-gradient-to-br from-fuchsia-600 via-purple-600 to-indigo-700 flex items-center gap-3">
+    <Link
+      to={leagueWrappedPath(year)}
+      className="w-full rounded-lg px-3 py-2 text-white shadow-lg bg-gradient-to-br from-fuchsia-600 via-purple-600 to-indigo-700 flex items-center gap-3 hover:brightness-110 transition"
+    >
       <span className="text-2xl">🎁</span>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="font-black leading-tight">Wrapped {year} is ready!</p>
-        <p className="text-xs opacity-90">Open your player page to see your year.</p>
+        <p className="text-xs opacity-90">Tap to see the year of the league. Open your player page to see your year.</p>
       </div>
-    </div>
+      <span className="text-xl font-black">›</span>
+    </Link>
   );
 };
