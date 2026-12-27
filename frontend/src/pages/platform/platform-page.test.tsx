@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { queryClient } from "../../common/query-client";
 import { platformApi } from "./platform-api";
 import { PlatformPage } from "./platform-page";
@@ -135,6 +135,10 @@ describe("PlatformPage", () => {
     fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
     render(<PlatformPage />);
     await screen.findByRole("heading", { name: "Acme" });
+    const settings = within(screen.getByRole("region", { name: "Settings" }));
+    const values = () => settings.getAllByRole("definition").map((value) => value.textContent);
+    expect(values()).toEqual(["Acme", "T", "🏓", "default", "5"]);
+    expect(screen.getByText("12 players · 1 game")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
@@ -147,11 +151,36 @@ describe("PlatformPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByLabelText("Name")).toHaveValue("Acme");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Acme AS" } });
-    fetchMock.mockReturnValue(answer(200, { tenants: [{ ...office, name: "Acme AS" }] }));
+    // The save works, but the load after it fails.
+    fetchMock.mockReturnValueOnce(answer(200, {})).mockReturnValue(answer(500, { error: "No connection" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Saved");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Acme AS" })).toBeInTheDocument();
+    expect(values()).toEqual(["Acme AS", "T", "🏓", "default", "5"]);
+    expect(screen.getByText("No connection")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+  });
+
+  it("opens the admin form with a button, and closes it after a save", async () => {
+    localStorage.setItem("platform_token", "abc");
+    window.history.replaceState(null, "", "/platform/offices/acme");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    expect(screen.getByRole("region", { name: "Admin login" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Admin login" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "boss" } });
+    fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "new-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save admin" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("boss can now log in");
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+    const [url, { body }] = fetchMock.mock.calls.find(([, { method }]) => method === "PUT");
+    expect(url).toBe("http://localhost:8000/platform/tenants/1/admin");
+    expect(JSON.parse(body)).toEqual({ username: "boss", password: "new-password" });
   });
 
   it.each([true, false])("opens a new office, unless the admin left the page (stays: %s)", async (stays) => {

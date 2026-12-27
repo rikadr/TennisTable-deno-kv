@@ -16,7 +16,7 @@ import {
   Section,
   SuspendedBadge,
 } from "./platform-ui";
-import { reloadOffices, useOffices, usePlatformMutation } from "./use-offices";
+import { saveOfficeSettings, useOffices, usePlatformMutation } from "./use-offices";
 
 export const OfficePage: React.FC = () => {
   const { slug } = useParams();
@@ -28,7 +28,9 @@ export const OfficePage: React.FC = () => {
       {offices.isPending && <p>Loading...</p>}
       {offices.error && <ErrorText error={offices.error} />}
       {offices.data && !office && !offices.error && <p>There is no office with the address /{slug}.</p>}
-      {office && <OfficeDetails key={office.id} office={office} isLatest={offices.isFetchedAfterMount} />}
+      {office && (
+        <OfficeDetails key={office.id} office={office} isLatest={offices.isFetchedAfterMount && !offices.error} />
+      )}
     </>
   );
 };
@@ -82,11 +84,11 @@ const Settings: React.FC<{ office: Office; isLatest: boolean }> = ({ office, isL
   const [state, setState] = useState<"read" | "edit" | "saved">("read");
   if (state === "edit") {
     return (
-      <Section title="Settings">
+      <Section title="Settings" isOpen>
         <OfficeSettingsForm
           initial={office}
           buttonClass={primaryButton}
-          save={(changes) => platformApi.updateOffice({ id: office.id, ...changes }).finally(reloadOffices)}
+          save={(changes) => saveOfficeSettings(office.id, changes)}
           onSaved={() => setState("saved")}
           onCancel={() => setState("read")}
         />
@@ -151,6 +153,7 @@ const AdminLogin: React.FC<{ office: Office }> = ({ office }) => {
   return (
     <Section
       title="Admin login"
+      isOpen
       description="A new username creates an admin. If the username exists, that user gets this password and becomes an admin."
     >
       <form
