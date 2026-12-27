@@ -61,10 +61,12 @@ export type Tenant = {
   theme: string;
   gameLimitForRanked: number;
   status: "active" | "suspended";
+  /** ISO 8601. */
+  createdAt: string;
 };
 
 /** The slug never changes, because players save and share links with it. */
-export type TenantChanges = Partial<Omit<Tenant, "id" | "slug">>;
+export type TenantChanges = Partial<Omit<Tenant, "id" | "slug" | "createdAt">>;
 
 /** Can manage all tenants. Has no relation to the users of a tenant. */
 export type PlatformAdmin = { username: string; password: string };

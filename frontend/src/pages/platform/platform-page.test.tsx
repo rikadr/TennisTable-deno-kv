@@ -12,6 +12,7 @@ const office = {
   theme: "default",
   gameLimitForRanked: 5,
   status: "active",
+  createdAt: "2026-01-01T00:00:00Z",
   latestEventTime: Date.now() - 60_000,
   playerCount: 12,
   gameCount: 1,
@@ -81,6 +82,49 @@ describe("PlatformPage", () => {
     expect(screen.queryByRole("button", { name: "Suspend" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Visit Acme" })).toHaveAttribute("href", "/acme");
     expect(screen.queryByRole("link", { name: "Visit Empty" })).not.toBeInTheDocument();
+  });
+
+  it("sorts the offices, and remembers the choice", async () => {
+    localStorage.setItem("platform_token", "abc");
+    const make = (name: string, createdAt: string, latestEventTime: number | null, counts: number[]) => ({
+      ...office,
+      id: name,
+      slug: name.toLowerCase(),
+      name,
+      createdAt,
+      latestEventTime,
+      playerCount: counts[0],
+      gameCount: counts[1],
+    });
+    const tenants = [
+      make("Empty", "2026-12-04T00:00:00Z", null, [0, 0]),
+      make("Bravo", "2026-12-02T00:00:00Z", 9000, [5, 90]),
+      make("alfa", "2026-12-03T00:00:00Z", 7000, [7, 10]),
+      make("Delta", "2026-12-01T00:00:00Z", 8000, [5, 50]),
+    ];
+    fetchMock.mockReturnValue(answer(200, { tenants }));
+    const { unmount } = render(<PlatformPage />);
+    const names = () =>
+      screen.getAllByRole("link", { name: /^(Empty|Bravo|alfa|Delta)$/ }).map((link) => link.textContent);
+    const dropdown = await screen.findByLabelText("Sort by");
+    expect(dropdown).toHaveValue("Last activity");
+    expect(names()).toEqual(["Bravo", "Delta", "alfa", "Empty"]);
+
+    const expected = {
+      Oldest: ["Delta", "Bravo", "alfa", "Empty"],
+      Newest: ["Empty", "alfa", "Bravo", "Delta"],
+      Players: ["alfa", "Bravo", "Delta", "Empty"],
+      Name: ["alfa", "Bravo", "Delta", "Empty"],
+      Games: ["Bravo", "Delta", "alfa", "Empty"],
+    };
+    for (const [sort, order] of Object.entries(expected)) {
+      fireEvent.change(dropdown, { target: { value: sort } });
+      expect([sort, names()]).toEqual([sort, order]);
+    }
+
+    unmount();
+    render(<PlatformPage />);
+    expect(await screen.findByLabelText("Sort by")).toHaveValue("Games");
   });
 
   it("suspends an office from its page, only after a confirmation", async () => {

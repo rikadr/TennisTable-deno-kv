@@ -55,6 +55,14 @@ Deno.test({
       );
     });
 
+    await t.step("gives the time when an office was created, and an edit keeps it", async () => {
+      const getCreatedAt = async () => (await storage.getTenantById(id))!.createdAt;
+      const createdAt = await getCreatedAt();
+      assertEquals(Math.abs(Date.now() - Date.parse(createdAt)) < 60_000, true);
+      await request("PATCH", `/platform/tenants/${id}`, { token, body: { title: "New", createdAt: "2020-01-01" } });
+      assertEquals(await getCreatedAt(), createdAt);
+    });
+
     await t.step("gives the latest event time, players and games of each office", async () => {
       const getActivity = async () => {
         const { tenants } = (await request("GET", "/platform/tenants", { token })).body;

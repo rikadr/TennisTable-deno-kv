@@ -7,13 +7,19 @@ type Credentials = { username: string; password: string };
 
 export async function createTenant(
   slug: string,
-  fields: Omit<Tenant, "id" | "slug" | "status">,
+  fields: Omit<Tenant, "id" | "slug" | "status" | "createdAt">,
   admin: Credentials,
 ): Promise<Tenant> {
   await refuseUsedSlug(slug);
 
   // The id is random, so a new tenant never gets data that an old tenant left behind.
-  const tenant: Tenant = { id: crypto.randomUUID(), slug, ...fields, status: "active" };
+  const tenant: Tenant = {
+    id: crypto.randomUUID(),
+    slug,
+    ...fields,
+    status: "active",
+    createdAt: new Date().toISOString(),
+  };
   // The admin first: if a step fails, the address is still free and the caller can try again.
   await setTenantAdmin(tenant, admin);
   try {

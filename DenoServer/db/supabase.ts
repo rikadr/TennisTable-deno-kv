@@ -18,12 +18,13 @@ interface TenantRow {
   theme: string;
   game_limit_for_ranked: number;
   status: Tenant["status"];
+  created_at: string;
 }
 
-const TENANT_COLUMNS = "id, slug, name, title, favicon, theme, game_limit_for_ranked, status";
+const TENANT_COLUMNS = "id, slug, name, title, favicon, theme, game_limit_for_ranked, status, created_at";
 
-function toTenant({ game_limit_for_ranked, ...tenant }: TenantRow): Tenant {
-  return { ...tenant, gameLimitForRanked: game_limit_for_ranked };
+function toTenant({ game_limit_for_ranked, created_at, ...tenant }: TenantRow): Tenant {
+  return { ...tenant, gameLimitForRanked: game_limit_for_ranked, createdAt: created_at };
 }
 
 export class SupabaseStorage implements Storage {
@@ -85,10 +86,10 @@ export class SupabaseStorage implements Storage {
     }
   }
 
-  async createTenant({ gameLimitForRanked, ...tenant }: Tenant): Promise<void> {
+  async createTenant({ gameLimitForRanked, createdAt, ...tenant }: Tenant): Promise<void> {
     const { error } = await this.client
       .from("tenants")
-      .insert({ ...tenant, game_limit_for_ranked: gameLimitForRanked });
+      .insert({ ...tenant, game_limit_for_ranked: gameLimitForRanked, created_at: createdAt });
     if (error) {
       throw new Error(`Failed to create tenant: ${error.message}`);
     }

@@ -2,12 +2,16 @@ import { Link } from "react-router-dom";
 import { classNames } from "../../common/class-names";
 import { RelativeTime } from "../../common/date-utils";
 import { ErrorText } from "../../common/form-field";
+import { useLocalStorage } from "../../hooks/use-local-storage";
 import { Office, platformApi } from "./platform-api";
 import { OfficeIcon, panelClass, primaryButton, secondaryButton, SuspendedBadge } from "./platform-ui";
+import { OFFICE_SORTS, sortOffices } from "./sort-offices";
 import { useOffices } from "./use-offices";
 
 export const OfficesPage: React.FC<{ onLogOut: () => void }> = ({ onLogOut }) => {
   const offices = useOffices();
+  const [storedSort, setSort] = useLocalStorage("platform-sort", OFFICE_SORTS[0]);
+  const sort = OFFICE_SORTS.includes(storedSort) ? storedSort : OFFICE_SORTS[0];
   return (
     <>
       <header className="flex items-center gap-4">
@@ -23,17 +27,29 @@ export const OfficesPage: React.FC<{ onLogOut: () => void }> = ({ onLogOut }) =>
       {offices.isPending && <p>Loading...</p>}
       {offices.error && <ErrorText error={offices.error} />}
       {offices.data && (
-        <ul className={classNames(panelClass, "divide-y divide-primary-text/10 overflow-hidden")}>
-          {[...offices.data].sort(byLatestActivity).map((office) => (
-            <OfficeRow key={office.id} office={office} />
-          ))}
-        </ul>
+        <>
+          <label className="self-end flex items-center gap-2 text-sm">
+            <span className="opacity-70">Sort by</span>
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+              className="rounded-lg px-3 py-2 font-semibold bg-primary-background text-primary-text ring-1 ring-inset ring-primary-text/30"
+            >
+              {OFFICE_SORTS.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <ul className={classNames(panelClass, "divide-y divide-primary-text/10 overflow-hidden")}>
+            {sortOffices(offices.data, sort).map((office) => (
+              <OfficeRow key={office.id} office={office} />
+            ))}
+          </ul>
+        </>
       )}
     </>
   );
 };
-
-const byLatestActivity = (a: Office, b: Office) => (b.latestEventTime ?? 0) - (a.latestEventTime ?? 0);
 
 const OfficeRow: React.FC<{ office: Office }> = ({ office }) => (
   <li className="relative flex items-center gap-4 p-4 hover:bg-primary-text/5">

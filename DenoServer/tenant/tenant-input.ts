@@ -65,7 +65,7 @@ export function readSlug({ slug }: Input): string {
   return slug;
 }
 
-export function readTenantFields(input: Input): Omit<Tenant, "id" | "slug" | "status"> {
+export function readTenantFields(input: Input): Omit<Tenant, "id" | "slug" | "status" | "createdAt"> {
   const { gameLimitForRanked } = input;
   if (
     typeof gameLimitForRanked !== "number" ||

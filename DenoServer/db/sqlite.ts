@@ -19,6 +19,7 @@ const LOCAL_TENANTS: Tenant[] = ["local", "guest"].map((id) => ({
   theme: "default",
   gameLimitForRanked: id === "local" ? 30 : 5,
   status: "active",
+  createdAt: new Date().toISOString(),
 }));
 
 /** Each tenant has its own database file in the directory. The tenants are in platform.db. */
@@ -39,7 +40,8 @@ export class SqliteStorage implements Storage {
         favicon            TEXT NOT NULL,
         theme              TEXT NOT NULL,
         gameLimitForRanked INTEGER NOT NULL,
-        status             TEXT NOT NULL
+        status             TEXT NOT NULL,
+        createdAt          TEXT NOT NULL
       );
 
       CREATE TABLE IF NOT EXISTS platform_admins (
@@ -47,6 +49,10 @@ export class SqliteStorage implements Storage {
         password TEXT NOT NULL
       );
     `);
+    if (!this.platform.prepare("SELECT 1 FROM pragma_table_info('tenants') WHERE name = 'createdAt'").get()) {
+      // A local database from before this column.
+      this.platform.exec("ALTER TABLE tenants ADD COLUMN createdAt TEXT NOT NULL DEFAULT '2026-01-01T00:00:00.000Z'");
+    }
     if (this.platform.prepare("SELECT id FROM tenants LIMIT 1").get()) return;
 
     for (const tenant of LOCAL_TENANTS) {
@@ -60,8 +66,8 @@ export class SqliteStorage implements Storage {
 
   private insertTenant(tenant: Tenant) {
     this.platform.prepare(
-      `INSERT INTO tenants (id, slug, name, title, favicon, theme, gameLimitForRanked, status)
-       VALUES (:id, :slug, :name, :title, :favicon, :theme, :gameLimitForRanked, :status)`,
+      `INSERT INTO tenants (id, slug, name, title, favicon, theme, gameLimitForRanked, status, createdAt)
+       VALUES (:id, :slug, :name, :title, :favicon, :theme, :gameLimitForRanked, :status, :createdAt)`,
     ).run(tenant);
   }
 
@@ -95,7 +101,7 @@ export class SqliteStorage implements Storage {
     if (!existing) {
       throw new Error("Tenant not found");
     }
-    const { slug: _slug, ...values } = { ...existing, ...changes };
+    const { slug: _slug, createdAt: _createdAt, ...values } = { ...existing, ...changes };
     this.platform.prepare(
       `UPDATE tenants SET name = :name, title = :title, favicon = :favicon, theme = :theme,
        gameLimitForRanked = :gameLimitForRanked, status = :status WHERE id = :id`,
