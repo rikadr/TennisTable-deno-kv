@@ -30,13 +30,15 @@ import { PlayerDiversityChart } from "./player-diversity-chart";
 import { PlayerGameCount } from "./player-game-count";
 import { HallOfFameCategoryBalance } from "./hall-of-fame-category-balance";
 import { WaitForAchievements } from "../../common/wait-for-achievements";
+import { RankingTab } from "./ranking";
 
-type TabType = "stats" | "games" | "players" | "users" | "settings" | "events" | "local";
+type TabType = "stats" | "games" | "players" | "users" | "ranking" | "settings" | "events" | "local";
 const tabs: { id: TabType; label: string }[] = [
   { id: "stats", label: "Stats" },
   { id: "games", label: "Games" },
   { id: "players", label: "Players" },
   { id: "users", label: "Users" },
+  { id: "ranking", label: "Ranking" },
   { id: "settings", label: "Settings" },
   { id: "events", label: "Events" },
   { id: "local", label: "Local" },
@@ -219,6 +221,8 @@ export const AdminPage: React.FC = () => {
       )}
 
       {activeTab === "users" && <Users />}
+
+      {activeTab === "ranking" && <RankingTab />}
 
       {activeTab === "settings" && <OfficeSettings />}
 
