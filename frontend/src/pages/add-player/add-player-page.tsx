@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { isDemo } from "../../client/demo/demo-tenant";
 import ConfettiExplosion from "react-confetti-explosion";
 import { queryClient } from "../../common/query-client";
 import { newId } from "../../common/nani-id";
@@ -64,7 +65,9 @@ export const AddPlayerPage: React.FC = () => {
     addEventMutation.mutate(event, {
       onSuccess: () => {
         eventsRefresh.current = queryClient.invalidateQueries();
-        setCurrentStep(3);
+        // The demo has no place to keep a picture.
+        if (isDemo()) goToPlayerPage();
+        else setCurrentStep(3);
       },
       onError(error) {
         setErrorMessage(error.message);
@@ -86,7 +89,7 @@ export const AddPlayerPage: React.FC = () => {
     // visible, and only the middle scrolls. top matches the nav's MENU_HEIGHT.
     <div className="fixed inset-x-0 top-16 md:top-12 flex flex-col" style={{ bottom: keyboardInset }}>
       <div className="shrink-0 pt-4">
-        <StepIndicator steps={ADD_PLAYER_STEPS} currentStep={currentStep} />
+        <StepIndicator steps={isDemo() ? ADD_PLAYER_STEPS.slice(0, 2) : ADD_PLAYER_STEPS} currentStep={currentStep} />
       </div>
       {/* The player exists on step 3, so the step itself is the success. */}
       {currentStep === 3 && (

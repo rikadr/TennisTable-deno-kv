@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { isDemo } from "../../client/demo/demo-tenant";
 import { classNames } from "../../common/class-names";
 import { stringToColor } from "../../common/string-to-color";
 import { buildSrc } from "@imagekit/react";
@@ -33,7 +34,7 @@ export const ProfilePicture: React.FC<Props> = memo(
     const { timestamp } = useImageKitTimestamp();
 
     const content =
-      imageError || !playerId ? (
+      imageError || !playerId || isDemo() ? (
         <Fallback playerId={playerId} size={size} />
       ) : (
         <img
@@ -67,7 +68,7 @@ export const ProfilePicture: React.FC<Props> = memo(
           <Link aria-disabled to={`/player/${playerId}`} onClick={(e) => e.stopPropagation()}>
             {content}
           </Link>
-        ) : clickToEdit ? (
+        ) : clickToEdit && !isDemo() ? (
           <Link to={`/camera?player=${playerId}`} className="block w-full h-full">
             {content}
             <div className="absolute text-primary-text py-0.5 rounded-lg bottom-0 text-xs whitespace-nowrap font-thin left-4 transition-opacity duration-150">

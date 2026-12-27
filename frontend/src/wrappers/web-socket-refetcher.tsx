@@ -3,6 +3,7 @@ import { useWebSocket, WS_MESSAGE } from "../hooks/use-web-socket";
 import { useEffect, useState, useRef } from "react";
 import { clearEventsLocalStorageCache, useEventDbContext } from "./event-db-context";
 import { apiUrl } from "../client/tenant/tenant";
+import { isDemo } from "../client/demo/demo-tenant";
 
 type Props = {
   children: React.ReactNode;
@@ -61,7 +62,7 @@ export const WebSocketRefetcher: React.FC<Props> = ({ children }) => {
     }
   }
 
-  const { webSocket } = useWebSocket(apiUrl("/ws-updates"), {
+  const { webSocket } = useWebSocket(isDemo() ? undefined : apiUrl("/ws-updates"), {
     onMessage,
     onClose() {
       setConnectionId(undefined);

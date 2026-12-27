@@ -1,16 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { DEMO_SLUG, DEMO_TENANT } from "../client/demo/demo-tenant";
 import { loadRecentTenants, saveRecentTenant } from "../client/tenant/recent-tenants";
 import { isValidSlug, setTenant, slugFromPath, TenantConfig } from "../client/tenant/tenant";
 import { PingPongLoader } from "../common/ping-loader";
 import { queryClient } from "../common/query-client";
 import { ONE_MINUTE, ONE_SECOND } from "../common/time-in-ms";
 import { LandingPage } from "../pages/landing/landing-page";
+import { NoOfficePage } from "../pages/landing/no-office-page";
 
 type TenantResult = { status: "ok"; tenant: TenantConfig } | { status: "not-found" } | { status: "suspended" };
 
 async function loadTenant(slug: string): Promise<TenantResult> {
   if (!isValidSlug(slug)) return { status: "not-found" };
+  if (slug === DEMO_SLUG) {
+    setTenant(DEMO_TENANT);
+    return { status: "ok", tenant: DEMO_TENANT };
+  }
 
   const response = await fetch(`${process.env.REACT_APP_API_BASE_URL}/t/${slug}/config`);
   if (response.status === 404) return { status: "not-found" };
@@ -62,19 +68,19 @@ const TenantLoader: React.FC<{ slug: string; children: React.ReactNode }> = ({ s
   );
 
   useEffect(() => {
-    if (data?.status === "ok") saveRecentTenant(data.tenant);
-  }, [data]);
+    if (data?.status === "ok" && slug !== DEMO_SLUG) saveRecentTenant(data.tenant);
+  }, [data, slug]);
 
   if (data?.status === "ok") return children;
   if (data?.status === "not-found") {
-    return <LandingPage message={`There is no office with the address /${slug}.`} />;
+    return <NoOfficePage message={`There is no office with the address /${slug}.`} />;
   }
   if (data?.status === "suspended") {
-    return <LandingPage message="This office is not active at the moment." />;
+    return <NoOfficePage message="This office is not active at the moment." />;
   }
   // Not isError: that is false again while a new try is in progress.
   if (errorUpdateCount > 0) {
-    return <LandingPage message="Could not connect to the server. The page tries again every few seconds." />;
+    return <NoOfficePage message="Could not connect to the server. The page tries again every few seconds." />;
   }
   return (
     <div className="w-full h-screen flex items-center justify-center bg-primary-background">

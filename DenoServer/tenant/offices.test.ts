@@ -24,6 +24,7 @@ Deno.test({
       assertEquals((await request("POST", "/t/new-office/user/login", { body: login })).status, 200);
 
       assertEquals((await signUp({ slug: "platform" })).status, 400);
+      assertEquals((await signUp({ slug: "demo" })).status, 400);
       assertEquals((await signUp({ slug: "b", password: "short" })).status, 400);
       assertEquals((await signUp({ slug: "b", username: "platform-admin" })).status, 400);
       assertEquals((await request("GET", "/t/b/config")).status, 404);

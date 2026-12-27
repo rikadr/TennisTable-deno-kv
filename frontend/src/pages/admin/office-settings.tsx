@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Theme } from "../../client/client-config/get-client-config";
 import { apiUrl, getTenant } from "../../client/tenant/tenant";
 import { ErrorText } from "../../common/form-field";
+import { apiFetch } from "../../common/http-client";
 import { session } from "../../services/auth";
 import { OfficeSettingsForm } from "../platform/office-settings-form";
 import { OfficeFields } from "../platform/platform-api";
@@ -11,7 +12,7 @@ const buttonClass = "rounded-lg px-4 py-2 font-semibold bg-tertiary-background t
 const GENERAL_THEMES: string[] = [Theme.DEFAULT, Theme.HALLOWEEN, Theme.EASTER, Theme.STEALTH];
 
 async function request(method: "GET" | "PATCH", changes?: Partial<OfficeFields>): Promise<OfficeFields> {
-  const response = await fetch(apiUrl("/settings"), {
+  const response = await apiFetch(apiUrl("/settings"), {
     method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
     body: changes && JSON.stringify(changes),

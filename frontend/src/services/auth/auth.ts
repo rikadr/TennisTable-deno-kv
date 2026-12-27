@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { session } from "./session";
-import { httpClient } from "../../common/http-client";
+import { apiFetch, httpClient } from "../../common/http-client";
 import { apiUrl } from "../../client/tenant/tenant";
 
 export const useAuth = () => {
@@ -9,7 +9,7 @@ export const useAuth = () => {
       // Handle failures inline in the UI instead of throwing to an error boundary.
       throwOnError: false,
       mutationFn: async (data: { username: string; password: string }) => {
-        const response = await fetch(apiUrl("/user/login"), {
+        const response = await apiFetch(apiUrl("/user/login"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
@@ -37,7 +37,7 @@ export const auth = {
     });
   },
   async signup(username: string, password: string) {
-    const response = await fetch(apiUrl("/user/sign-up"), {
+    const response = await apiFetch(apiUrl("/user/sign-up"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),

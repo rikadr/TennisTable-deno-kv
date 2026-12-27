@@ -87,6 +87,13 @@ describe("TenantGate", () => {
     }
   });
 
+  it("opens the demo without a request, and does not list it as an office", async () => {
+    open("/demo");
+    expect(await screen.findByText("App of Demo office")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(localStorage).toHaveLength(0);
+  });
+
   it("does not send an invalid slug to the server", async () => {
     open("/not_a_slug");
     expect(await screen.findByText(/There is no office/)).toBeInTheDocument();
