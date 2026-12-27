@@ -1,8 +1,13 @@
 import { storageKey, TenantConfig } from "../../client/tenant/tenant";
 import { JWT_TOKEN_NAME, parseJwt } from "../../services/auth";
 
-export type Office = TenantConfig & { id: string; status: "active" | "suspended" };
-export type OfficeFields = Omit<Office, "id" | "slug" | "status">;
+export type Office = TenantConfig & {
+  id: string;
+  status: "active" | "suspended";
+  /** Null for an office without events. */
+  latestEventTime: number | null;
+};
+export type OfficeFields = Omit<TenantConfig, "slug">;
 export type Credentials = { username: string; password: string };
 
 const TOKEN_KEY = "platform_token";
@@ -34,15 +39,21 @@ function usernameOf(token: string | null): string | undefined {
   }
 }
 
+function removePlatformAdminToken(key: string) {
+  if (usernameOf(localStorage.getItem(key)) === "platform-admin") localStorage.removeItem(key);
+}
+
 export const platformApi = {
   hasToken: () => localStorage.getItem(TOKEN_KEY) !== null,
   /** Also logs out of the offices that the platform admin opened, but not of other logins to an office. */
   logOut() {
     localStorage.removeItem(TOKEN_KEY);
     const officeTokens = Object.keys(localStorage).filter((key) => key.endsWith(`:${JWT_TOKEN_NAME}`));
-    for (const key of officeTokens) {
-      if (usernameOf(localStorage.getItem(key)) === "platform-admin") localStorage.removeItem(key);
-    }
+    officeTokens.forEach(removePlatformAdminToken);
+  },
+  /** Ends the login of the platform admin to the office, but not another login to it. */
+  logOutOfOffice(slug: string) {
+    removePlatformAdminToken(storageKey(JWT_TOKEN_NAME, slug));
   },
 
   async logIn(credentials: Credentials) {
@@ -62,7 +73,7 @@ export const platformApi = {
     return request<void>("PUT", `/tenants/${id}/admin`, credentials);
   },
   /** Logs in to the office as its admin. This replaces another login to that office in this browser. */
-  async logInToOffice({ id, slug }: Office) {
+  async logInToOffice({ id, slug }: Pick<Office, "id" | "slug">) {
     const { token } = await request<{ token: string }>("POST", `/tenants/${id}/token`);
     localStorage.setItem(storageKey(JWT_TOKEN_NAME, slug), token);
   },

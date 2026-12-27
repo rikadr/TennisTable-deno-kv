@@ -1,11 +1,9 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Theme } from "../../client/client-config/get-client-config";
 import { apiUrl, getTenant } from "../../client/tenant/tenant";
 import { ErrorText } from "../../common/form-field";
-import { LoadingButton } from "../../common/loading-button";
 import { session } from "../../services/auth";
-import { changedFields, OfficeFieldInputs, readOfficeFields } from "../platform/office-fields";
+import { OfficeSettingsForm } from "../platform/office-settings-form";
 import { OfficeFields } from "../platform/platform-api";
 
 const buttonClass = "rounded-lg px-4 py-2 font-semibold bg-tertiary-background text-tertiary-text hover:opacity-80";
@@ -41,55 +39,27 @@ export const OfficeSettings: React.FC = () => {
   });
 
   // The data first: each new game loads all queries again, and an error must not remove a form that is in use.
-  if (settings.data) return <SettingsForm initial={settings.data} />;
+  if (settings.data) {
+    return (
+      <div className="mx-auto my-4 max-w-md flex flex-col gap-4 rounded-lg p-4 bg-secondary-background text-secondary-text">
+        <h2 className="text-xl font-bold">Office settings</h2>
+        <OfficeSettingsForm
+          initial={settings.data}
+          availableThemes={availableThemes}
+          save={(changes) => request("PATCH", changes)}
+          buttonClass={buttonClass}
+          savedMessage={
+            <>
+              Saved. It can take 1 minute before everyone gets the changes.{" "}
+              <button type="button" className="underline font-semibold" onClick={() => window.location.reload()}>
+                Reload the page
+              </button>
+            </>
+          }
+        />
+      </div>
+    );
+  }
   if (settings.error) return <ErrorText error={settings.error} />;
   return <p className="p-4">Loading...</p>;
-};
-
-const SettingsForm: React.FC<{ initial: OfficeFields }> = ({ initial }) => {
-  // The values that the form showed when it opened or was last saved. A later load does not change them.
-  const [saved, setSaved] = useState(initial);
-  const save = useMutation({
-    mutationFn: (changes: Partial<OfficeFields>) => request("PATCH", changes),
-    throwOnError: false,
-    onSuccess: (_, changes) => setSaved({ ...saved, ...changes }),
-  });
-
-  return (
-    <form
-      className="mx-auto my-4 max-w-md rounded-lg p-4 bg-secondary-background text-secondary-text"
-      onChange={() => save.reset()}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const changes = changedFields(saved, readOfficeFields(event.currentTarget));
-        if (
-          changes.gameLimitForRanked !== undefined &&
-          !window.confirm(
-            `Change the game limit from ${saved.gameLimitForRanked} to ${changes.gameLimitForRanked}? ` +
-              "The app calculates everything again. This changes the leaderboard, and also ranks, Hall of Fame scores and achievements from the past.",
-          )
-        ) {
-          return;
-        }
-        save.mutate(changes);
-      }}
-    >
-      <fieldset disabled={save.isPending} className="flex flex-col gap-4">
-        <h2 className="text-xl font-bold">Office settings</h2>
-        <OfficeFieldInputs office={saved} themes={availableThemes(saved.theme)} />
-        <ErrorText error={save.error} />
-        {save.isSuccess && (
-          <p role="status">
-            Saved. It can take 1 minute before everyone gets the changes.{" "}
-            <button type="button" className="underline font-semibold" onClick={() => window.location.reload()}>
-              Reload the page
-            </button>
-          </p>
-        )}
-        <LoadingButton type="submit" className={buttonClass} loading={save.isPending}>
-          Save
-        </LoadingButton>
-      </fieldset>
-    </form>
-  );
 };

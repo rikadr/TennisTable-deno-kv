@@ -1,4 +1,5 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
+import { EventTypeEnum } from "../event-store/event-types.ts";
 import { request, storage } from "../test-server.ts";
 
 const office = {
@@ -52,6 +53,21 @@ Deno.test({
         (await request("GET", "/platform/tenants", { token })).body.tenants.map((tenant: any) => tenant.slug),
         ["acme", "guest", "local"],
       );
+    });
+
+    await t.step("gives the time of the latest event of each office", async () => {
+      const getTimes = async () => {
+        const { tenants } = (await request("GET", "/platform/tenants", { token })).body;
+        // deno-lint-ignore no-explicit-any
+        return Object.fromEntries(tenants.map((tenant: any) => [tenant.slug, tenant.latestEventTime]));
+      };
+      assertEquals(await getTimes(), { acme: null, guest: null, local: null });
+
+      const event = { stream: "s", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } } as const;
+      await storage.forTenant(id).storeEvent({ ...event, time: 2000 });
+      await storage.forTenant(id).storeEvent({ ...event, time: 1000 });
+      assertEquals(await getTimes(), { acme: 2000, guest: null, local: null });
+      await storage.forTenant(id).deleteAllEvents();
     });
 
     await t.step("the token of an office admin has no access", async () => {

@@ -31,7 +31,12 @@ platformApi.post("/login", async (context) => {
 });
 
 platformApi.get("/tenants", isPlatformAdmin, async (context) => {
-  context.response.body = { tenants: await storage.findAllTenants() };
+  const tenants = await storage.findAllTenants();
+  // One small query for each tenant. The primary key of the events makes each one fast.
+  const latestEventTimes = await Promise.all(tenants.map(({ id }) => storage.forTenant(id).getLatestEventTimestamp()));
+  context.response.body = {
+    tenants: tenants.map((tenant, index) => ({ ...tenant, latestEventTime: latestEventTimes[index] })),
+  };
 });
 
 platformApi.post("/tenants", isPlatformAdmin, async (context) => {

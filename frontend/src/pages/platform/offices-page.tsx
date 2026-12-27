@@ -1,0 +1,80 @@
+import { Link } from "react-router-dom";
+import { classNames } from "../../common/class-names";
+import { RelativeTime } from "../../common/date-utils";
+import { ErrorText } from "../../common/form-field";
+import { Office, platformApi } from "./platform-api";
+import { OfficeIcon, panelClass, primaryButton, secondaryButton, SuspendedBadge } from "./platform-ui";
+import { useOffices } from "./use-offices";
+
+export const OfficesPage: React.FC<{ onLogOut: () => void }> = ({ onLogOut }) => {
+  const offices = useOffices();
+  return (
+    <>
+      <header className="flex items-center gap-4">
+        <h1 className="grow text-2xl font-bold">Offices</h1>
+        <button className="text-sm opacity-70 hover:underline" onClick={onLogOut}>
+          Log out
+        </button>
+        <Link to="/new-office" className={primaryButton}>
+          New office
+        </Link>
+      </header>
+
+      {offices.isPending && <p>Loading...</p>}
+      {offices.error && <ErrorText error={offices.error} />}
+      {offices.data && (
+        <ul className={classNames(panelClass, "divide-y divide-primary-text/10 overflow-hidden")}>
+          {[...offices.data].sort(byLatestActivity).map((office) => (
+            <OfficeRow key={office.id} office={office} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+};
+
+const byLatestActivity = (a: Office, b: Office) => (b.latestEventTime ?? 0) - (a.latestEventTime ?? 0);
+
+const OfficeRow: React.FC<{ office: Office }> = ({ office }) => (
+  <li className="relative flex items-center gap-4 p-4 hover:bg-primary-text/5">
+    <OfficeIcon office={office} />
+    <div className="grow min-w-0">
+      <div className="flex items-center gap-2">
+        {/* The link covers the full row. The visit button is above it. */}
+        <Link to={`/offices/${office.slug}`} className="truncate font-semibold after:absolute after:inset-0">
+          {office.name}
+        </Link>
+        {office.status === "suspended" && <SuspendedBadge />}
+      </div>
+      <p className="text-sm opacity-70">
+        <LatestActivity office={office} />
+      </p>
+    </div>
+    {office.status === "active" && <VisitLink office={office} />}
+  </li>
+);
+
+export const LatestActivity: React.FC<{ office: Office }> = ({ office }) =>
+  office.latestEventTime ? (
+    <>
+      {/* The clock of the device that added the event can be fast. */}
+      Last activity <RelativeTime date={new Date(Math.min(office.latestEventTime, Date.now()))} />
+    </>
+  ) : (
+    <>No activity yet</>
+  );
+
+/** Opens the office as a normal visitor, also after "Open as admin" in this browser. */
+export const VisitLink: React.FC<{ office: Office }> = ({ office }) => (
+  <a
+    href={`/${office.slug}`}
+    aria-label={`Visit ${office.name}`}
+    className={classNames(secondaryButton, "relative z-10 shrink-0")}
+    onClick={() => platformApi.logOutOfOffice(office.slug)}
+    // The browser can also open the link in a new tab, with the middle button or from the menu.
+    onAuxClick={() => platformApi.logOutOfOffice(office.slug)}
+    onContextMenu={() => platformApi.logOutOfOffice(office.slug)}
+  >
+    Visit
+  </a>
+);
