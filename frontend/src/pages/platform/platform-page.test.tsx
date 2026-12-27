@@ -152,6 +152,14 @@ describe("PlatformPage", () => {
     expect(await screen.findByLabelText("Sort by")).toHaveValue("Last activity");
   });
 
+  it("opens the office from the text below the name on a phone", async () => {
+    localStorage.setItem("platform_token", "abc");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    fireEvent.click(await screen.findByText("12 players · 1 game"));
+    expect(window.location.pathname).toBe("/platform/offices/acme");
+  });
+
   it("is a table on a wide screen, and a click on a row opens the office", async () => {
     setScreen("wide");
     localStorage.setItem("platform_token", "abc");
