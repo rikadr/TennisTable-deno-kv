@@ -2,6 +2,7 @@ import { ONE_DAY } from "../../common/time-in-ms";
 import { EventType } from "../client-db/event-store/event-types";
 import { storageKey } from "../tenant/tenant";
 import { createDemoEvents } from "./demo-events";
+import { clearTrackedGame } from "../../pages/add-game/tracked-game-storage";
 
 const EVENTS_KEY = "demo-events";
 
@@ -12,18 +13,28 @@ let saved: Saved | undefined;
 
 /** The events of this tab. A reload keeps the changes of the visitor. A new tab starts again. */
 function load(): Saved {
-  if (!saved) {
-    try {
-      saved = JSON.parse(sessionStorage.getItem(storageKey(EVENTS_KEY)) ?? "null") ?? undefined;
-    } catch (error) {
-      console.error("Failed to read the demo", error);
-    }
+  if (saved) return saved;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(storageKey(EVENTS_KEY)) ?? "null") as Saved | null;
+    // An old demo has no recent games.
+    if (stored && Date.now() - stored.createdAt < ONE_DAY) return (saved = stored);
+  } catch (error) {
+    console.error("Failed to read the demo", error);
   }
-  // An old demo has no recent games.
-  if (!saved || Date.now() - saved.createdAt > ONE_DAY) {
-    saved = { createdAt: Date.now(), events: createDemoEvents(Date.now()) };
+
+  // A tracked game from an earlier tab can have a player that only that tab had.
+  clearTrackedGame();
+  return save({ createdAt: Date.now(), events: createDemoEvents(Date.now()) });
+}
+
+function save(demo: Saved): Saved {
+  saved = demo;
+  try {
+    sessionStorage.setItem(storageKey(EVENTS_KEY), JSON.stringify(demo));
+  } catch (error) {
+    console.error("Failed to save the demo", error);
   }
-  return saved;
+  return demo;
 }
 
 export function getDemoEvents(after: number): EventType[] {
@@ -34,12 +45,7 @@ export function getDemoEvents(after: number): EventType[] {
 export function addDemoEvent(event: EventType): boolean {
   const { createdAt, events } = load();
   if (event.time <= (events[events.length - 1]?.time ?? 0)) return false;
-  saved = { createdAt, events: [...events, event] };
-  try {
-    sessionStorage.setItem(storageKey(EVENTS_KEY), JSON.stringify(saved));
-  } catch (error) {
-    console.error("Failed to save the demo", error);
-  }
+  save({ createdAt, events: [...events, event] });
   return true;
 }
 
@@ -50,7 +56,7 @@ export function resetDemo() {
 
 /** Answers the requests of the demo in the browser. Nothing goes to the server. */
 export async function demoFetch(...[input, init]: Parameters<typeof fetch>): Promise<Response> {
-  const { pathname, searchParams } = new URL(input instanceof Request ? input.url : input);
+  const { pathname, searchParams } = new URL(typeof input === "object" && "url" in input ? input.url : input);
   const route = `${init?.method ?? "GET"} ${pathname.split("/").slice(3).join("/")}`;
   switch (route) {
     case "GET events":

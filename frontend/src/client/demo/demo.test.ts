@@ -3,11 +3,14 @@ import { EventType, EventTypeEnum } from "../client-db/event-store/event-types";
 import { TennisTable } from "../client-db/tennis-table";
 import { setTenant } from "../tenant/tenant";
 import { createDemoEvents } from "./demo-events";
+import { apiFetch } from "../../common/http-client";
+import { apiUrl } from "../tenant/tenant";
 import { addDemoEvent, getDemoEvents, resetDemo } from "./demo-server";
 import { DEMO_TENANT } from "./demo-tenant";
 
 beforeEach(() => setTenant(DEMO_TENANT));
 afterEach(() => {
+  setTenant(DEMO_TENANT);
   resetDemo();
   setTenant(undefined);
 });
@@ -52,6 +55,49 @@ describe("the events of the demo", () => {
     expect(addDemoEvent(player(now + 1))).toBe(true);
     expect(getDemoEvents(now)).toEqual([player(now + 1)]);
     expect(sessionStorage.getItem("demo:demo-events")).toContain("Visitor");
+  });
+
+  it("removes the tracked game of an earlier tab, but keeps it after a reload", () => {
+    const key = "demo:tennis-table-tracked-game";
+    localStorage.setItem(key, "{}");
+    getDemoEvents(0);
+    expect(localStorage.getItem(key)).toBeNull();
+
+    localStorage.setItem(key, "{}");
+    jest.isolateModules(() => {
+      // A reload: a new module with the same sessionStorage
+      const tenant = require("../tenant/tenant") as typeof import("../tenant/tenant");
+      tenant.setTenant(DEMO_TENANT);
+      const server = require("./demo-server") as typeof import("./demo-server");
+      server.getDemoEvents(0);
+    });
+    expect(localStorage.getItem(key)).toBe("{}");
+  });
+
+  it("answers in the browser, and sends other offices to the server", async () => {
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+    // jsdom has no Response.
+    global.Response = class {
+      status: number;
+      constructor(
+        readonly body: string | null,
+        init?: { status: number },
+      ) {
+        this.status = init?.status ?? 200;
+      }
+    } as unknown as typeof Response;
+
+    const now = Date.now();
+    const post = { method: "POST", body: JSON.stringify(player(now + 1)) };
+    expect((await apiFetch(apiUrl("/event"), post)).status).toBe(201);
+    expect((await apiFetch(apiUrl(`/events?after=${now}`))).body).toContain("Visitor");
+    expect((await apiFetch(apiUrl("/image-kit-auth"))).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    setTenant({ ...DEMO_TENANT, slug: "optio" });
+    await apiFetch(apiUrl("/events"));
+    expect(fetchMock).toHaveBeenCalledWith("http://localhost:8000/t/optio/events");
   });
 
   it("refuses an event that is not after the latest event", () => {

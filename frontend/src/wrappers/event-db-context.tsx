@@ -7,6 +7,7 @@ import { PingPongLoader } from "../common/ping-loader";
 import { useAutoSeedTournaments } from "../hooks/use-auto-seed-tournaments";
 import { useAchievementsSnapshot } from "../hooks/use-achievements-snapshot";
 import { apiUrl, storageKey } from "../client/tenant/tenant";
+import { getDemoEvents } from "../client/demo/demo-server";
 import { isDemo } from "../client/demo/demo-tenant";
 
 export const EVENTS_LOCAL_STORAGE_KEY = "tennis-table-events";
@@ -21,6 +22,9 @@ export function useEventDb() {
   return useQuery<EventType[]>({
     queryKey: ["event-db"],
     queryFn: async () => {
+      // The offices share the space of localStorage, so the demo does not use it.
+      if (isDemo()) return getDemoEvents(0);
+
       const LOCAL_STORAGE_KEY = storageKey(EVENTS_LOCAL_STORAGE_KEY);
       const CACHE_TIMESTAMP_KEY = storageKey(EVENTS_CACHE_TIMESTAMP_KEY);
       const TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -28,8 +32,7 @@ export function useEventDb() {
       const FORCE_INVALIDATE_BEFORE = new Date("2026-02-23T00:00:00Z").getTime();
 
       let storedEvents: EventType[] = [];
-      // The demo has its own store, and a new tab starts with new events.
-      let shouldClearCache = isDemo();
+      let shouldClearCache = false;
 
       try {
         const storedTimestamp = localStorage.getItem(CACHE_TIMESTAMP_KEY);

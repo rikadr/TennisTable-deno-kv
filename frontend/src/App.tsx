@@ -66,6 +66,7 @@ import { NotFoundPage } from "./pages/not-found-page";
 import { NewVersionChecker } from "./wrappers/new-version-checker";
 import { ToastProvider } from "./wrappers/toast-provider";
 import { WaitForAchievements } from "./common/wait-for-achievements";
+import { isDemo } from "./client/demo/demo-tenant";
 import { tenantBasePath } from "./client/tenant/tenant";
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -76,6 +77,10 @@ const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   return children;
 };
+
+/** For the pages that need a login or a picture, which the demo does not have. */
+const NotInDemo: React.FC<{ children: React.ReactNode }> = ({ children }) =>
+  isDemo() ? <Navigate to="/dashboard" replace /> : children;
 
 function App() {
   const clientConfig = getClientConfig();
@@ -191,14 +196,35 @@ function App() {
                           <Route path="/add-game-track" element={<TrackGamePage />} />
                           <Route path="/game" element={<GameDetailsPage />} />
                           <Route path="/game/edit/score" element={<EditGameSore />} />
-                          <Route path="/camera" element={<CameraPage />} />
+                          <Route
+                            path="/camera"
+                            element={
+                              <NotInDemo>
+                                <CameraPage />
+                              </NotInDemo>
+                            }
+                          />
                           <Route path="/other" element={<OtherPage />} />
                           <Route path="/what-changed" element={<WhatChangedPage />} />
                           <Route path="/statistics" element={<StatisticsPage />} />
                           <Route path="/performance" element={<PerformancePage />} />
                           <Route path="/settings" element={<SettingsPage />} />
-                          <Route path="/log-in" element={<LoginPage />} />
-                          <Route path="/sign-up" element={<SignupPage />} />
+                          <Route
+                            path="/log-in"
+                            element={
+                              <NotInDemo>
+                                <LoginPage />
+                              </NotInDemo>
+                            }
+                          />
+                          <Route
+                            path="/sign-up"
+                            element={
+                              <NotInDemo>
+                                <SignupPage />
+                              </NotInDemo>
+                            }
+                          />
                           <Route
                             path="/admin"
                             element={

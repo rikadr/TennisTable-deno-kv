@@ -1,3 +1,4 @@
+import { isDemo } from "../../client/demo/demo-tenant";
 import { classNames } from "../../common/class-names";
 import { fmtNum } from "../../common/number-utils";
 import { Shimmer } from "../../common/shimmer";
@@ -389,7 +390,7 @@ export const PlayerPage: React.FC = () => {
                   ))}
               </tbody>
             </table>
-            <p className="m-2">{isAdmin ? "" : "Log in as admin to see full list"}</p>
+            <p className="m-2">{isAdmin || isDemo() ? "" : "Log in as admin to see full list"}</p>
           </div>
         )}
 

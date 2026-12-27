@@ -30,7 +30,7 @@ const PLAYERS: DemoPlayer[] = [
   { name: "Leo", skill: -0.7, progress: 0.4, activity: 4, joinsOnDay: 75 },
 ].map((player) => ({ ...player, id: `demo-${player.name.toLowerCase()}` }));
 
-/** The days are from the first day of the demo. The tournament without a winner starts after today. */
+/** The days are from the first day of the demo. A tournament on a weekend moves to the Monday after it. */
 const TOURNAMENTS: {
   id: string;
   startsOnDay: number;
@@ -67,6 +67,14 @@ export function createDemoEvents(now: number): EventType[] {
     return date.setHours(hour, 0, 0, 0);
   };
 
+  const isWeekend = (day: number) => [0, 6].includes(new Date(timeOnDay(day, 12)).getDay());
+
+  const tournaments = TOURNAMENTS.map((tournament) => {
+    let { startsOnDay } = tournament;
+    while (isWeekend(startsOnDay)) startsOnDay++;
+    return { ...tournament, startsOnDay };
+  });
+
   const addGame = (player1: DemoPlayer, player2: DemoPlayer, day: number, playedAt: number) => {
     const skill = (player: DemoPlayer) => player.skill + (player.progress * day) / DAYS;
     const pointChance = 1 / (1 + Math.exp(-0.36 * (skill(player1) - skill(player2))));
@@ -86,7 +94,7 @@ export function createDemoEvents(now: number): EventType[] {
       if (joinsOnDay !== day) continue;
       events.push({ time: time++, stream: id, type: EventTypeEnum.PLAYER_CREATED, data: { name } });
     }
-    for (const { id, startsOnDay, players, data } of TOURNAMENTS) {
+    for (const { id, startsOnDay, players, data } of tournaments) {
       if (startsOnDay - SIGNUP_DAYS !== day) continue;
       const startDate = timeOnDay(startsOnDay, 12);
       events.push({ time: time++, stream: id, type: EventTypeEnum.TOURNAMENT_CREATED, data: { ...data, startDate } });
@@ -95,7 +103,7 @@ export function createDemoEvents(now: number): EventType[] {
       }
     }
 
-    const tournament = TOURNAMENTS.find(({ startsOnDay }) => startsOnDay === day);
+    const tournament = tournaments.find(({ startsOnDay }) => startsOnDay === day);
     if (tournament) {
       const start = timeOnDay(day, 12);
       const playerOrder = new TennisTable({ events }).tournaments.buildPlayerOrder(tournament.id);
@@ -115,8 +123,7 @@ export function createDemoEvents(now: number): EventType[] {
       continue;
     }
 
-    const weekday = new Date(timeOnDay(day, 12)).getDay();
-    if (weekday === 0 || weekday === 6) continue;
+    if (isWeekend(day)) continue;
     const present = PLAYERS.filter(({ joinsOnDay }) => joinsOnDay <= day);
     let playedAt = timeOnDay(day, 9);
     for (let games = 1 + Math.floor(random() * 5); games > 0; games--) {

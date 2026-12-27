@@ -3,6 +3,15 @@ import { loadRecentTenants } from "../../client/tenant/recent-tenants";
 import { isValidSlug } from "../../client/tenant/tenant";
 import { inputClass } from "../../common/form-field";
 
+/** The slug from an address or from a full link, for example "officepong.vercel.app/optio/dashboard". */
+export function slugFromInput(input: string): string {
+  const text = input.trim().toLowerCase();
+  const path = text.replace(/^https?:\/\//, "").split(/[?#]/)[0];
+  const [first = "", second = ""] = path.split("/");
+  // A slug has no dot, so a first part with a dot or a port is the host.
+  return /[.:]/.test(first) || !first ? second : first;
+}
+
 /** Opens an office from its address. */
 export const OpenOfficeForm: React.FC = () => {
   const [address, setAddress] = useState("");
@@ -10,15 +19,9 @@ export const OpenOfficeForm: React.FC = () => {
 
   const openOffice = (event: React.FormEvent) => {
     event.preventDefault();
-    // Also a full link, for example "officepong.vercel.app/optio/dashboard".
-    const path = address
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, "")
-      .replace(window.location.host, "");
-    const slug = path.replace(/^\//, "").split("/")[0];
+    const slug = slugFromInput(address);
     if (!isValidSlug(slug)) {
-      setError("Use only letters, numbers and hyphens.");
+      setError("Write the address of the office, for example your-office.");
       return;
     }
     window.location.assign(`/${slug}`);

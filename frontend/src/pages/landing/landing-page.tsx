@@ -3,13 +3,13 @@ import { Helmet, HelmetProvider } from "react-helmet-async";
 import { DEMO_SLUG } from "../../client/demo/demo-tenant";
 import { classNames } from "../../common/class-names";
 import achievementsImage from "../../img/start-page/achievements.webp";
-import compareImage from "../../img/start-page/compare.webp";
 import dashboardImage from "../../img/start-page/dashboard.webp";
 import gameImage from "../../img/start-page/game.webp";
 import leaderboardImage from "../../img/start-page/leaderboard.webp";
 import tournamentImage from "../../img/start-page/tournament.webp";
 import { CreateOffice } from "./create-office";
 import { OpenOfficeForm, YourOffices } from "./open-office";
+import { PredictionSection } from "./prediction-section";
 
 const DEMO_PATH = `/${DEMO_SLUG}`;
 
@@ -25,12 +25,6 @@ const FEATURES: { title: string; text: string; image: string; alt: string }[] = 
     text: "Players sign up on their own phones. The app makes the groups and the bracket, finds the next games, and can give each player a second chance.",
     image: tournamentImage,
     alt: "A tournament bracket with 8 players",
-  },
-  {
-    title: "Find out who is the favorite",
-    text: "Compare 2 players to see their history and the win chance in the next game. The prediction uses all games in the office.",
-    image: compareImage,
-    alt: "Two players with 6 wins each, and a win chance of 57% to 43%",
   },
   {
     title: "Give everyone something to play for",
@@ -77,8 +71,8 @@ export const LandingPage: React.FC = () => {
         />
       </Helmet>
       <div className="theme-start bg-secondary-background text-secondary-text">
-        {/* Clip, not hidden: a hidden overflow can still scroll, and then the header is gone. */}
-        <div className="relative overflow-clip bg-primary-background text-primary-text">
+        {/* A hidden overflow can still scroll and hide the header, so use clip. Safari before 16 has only hidden. */}
+        <div className="relative overflow-hidden overflow-clip bg-primary-background text-primary-text">
           <TableLines />
           <header className={classNames(width, "relative flex items-center justify-between gap-4 pt-8")}>
             <span className="text-lg xs:text-xl font-bold">Tennis🏆💔Table</span>
@@ -93,8 +87,8 @@ export const LandingPage: React.FC = () => {
                 The table tennis leaderboard for your office
               </h1>
               <p className="mt-4 text-lg md:text-xl font-normal">
-                Add a game in a few seconds. The app updates the ranking, runs your tournaments, and shows who is the
-                favorite in the next game.
+                Add a game in a few seconds. The app updates the ranking, runs your tournaments, and predicts who wins
+                the next game.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href="#create-office" className={orangeButton}>
@@ -116,6 +110,7 @@ export const LandingPage: React.FC = () => {
                 width={1600}
                 height={1025}
                 alt="The dashboard of an office, with the leaderboard, the season, the tournaments and the recent games"
+                loading="lazy"
                 className="hidden md:block w-[88%] h-auto rounded-t-xl shadow-2xl"
               />
               <img
@@ -130,11 +125,15 @@ export const LandingPage: React.FC = () => {
         </div>
 
         <main>
+          <section className="mb-0 bg-secondary-text text-secondary-background">
+            <PredictionSection className={classNames(width, "py-16 md:py-24")} headingClass={heading} />
+          </section>
+
           <section className={classNames(width, "mb-0 py-16 md:py-24")}>
             <h2 className={classNames(heading, "max-w-2xl")}>Each game counts</h2>
             <p className="mt-4 max-w-2xl text-lg font-normal">
-              The ranking uses Elo, the same system as in chess. You win more points when you beat a better player, so a
-              game against the best player in the office is always worth it.
+              The ranking uses Elo, the same system as in chess. You win more points when you beat a better player, and
+              lose fewer points when you lose to one.
             </p>
             <div className="mt-12 md:mt-16 flex flex-col gap-16 md:gap-24">
               {FEATURES.map((feature, index) => (
