@@ -40,47 +40,78 @@ export const OfficesPage: React.FC<{ onLogOut: () => void }> = ({ onLogOut }) =>
               ))}
             </select>
           </label>
-          <ul className={classNames(panelClass, "divide-y divide-primary-text/10 overflow-hidden")}>
-            {sortOffices(offices.data, sort).map((office) => (
-              <OfficeRow key={office.id} office={office} />
-            ))}
-          </ul>
+          <div className={classNames(panelClass, "divide-y divide-primary-text/10 overflow-hidden")}>
+            <ColumnTitles />
+            <ul className="divide-y divide-primary-text/10">
+              {sortOffices(offices.data, sort).map((office) => (
+                <OfficeRow key={office.id} office={office} />
+              ))}
+            </ul>
+          </div>
         </>
       )}
     </>
   );
 };
 
-const OfficeRow: React.FC<{ office: Office }> = ({ office }) => (
-  <li className="relative flex items-center gap-4 p-4 hover:bg-primary-text/5">
-    <OfficeIcon office={office} />
-    <div className="grow min-w-0">
-      <div className="flex items-center gap-2">
-        {/* The link covers the full row. The visit button is above it. */}
-        <Link to={`/offices/${office.slug}`} className="truncate font-semibold after:absolute after:inset-0">
-          {office.name}
-        </Link>
-        {office.status === "suspended" && <SuspendedBadge />}
+/** On a wide screen the list looks like a table. The header and all rows have the same columns. */
+const columns = "lg:grid lg:grid-cols-[minmax(0,1fr)_10rem_10rem_3.5rem_3.5rem_4.5rem] lg:gap-4";
+
+const cell = "hidden lg:block text-sm whitespace-nowrap";
+
+const ColumnTitles: React.FC = () => (
+  <div className={classNames("hidden px-4 py-3 text-sm opacity-70", columns)}>
+    <span>Office</span>
+    <span>Last activity</span>
+    <span>Created</span>
+    <span className="text-right">Players</span>
+    <span className="text-right">Games</span>
+  </div>
+);
+
+const OfficeRow: React.FC<{ office: Office }> = ({ office }) => {
+  const created = <PastTime time={Date.parse(office.createdAt)} />;
+  return (
+    <li className={classNames("relative flex items-center gap-4 p-4 hover:bg-primary-text/5", columns)}>
+      <div className="grow min-w-0 flex items-center gap-4">
+        <OfficeIcon office={office} />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            {/* The link covers the full row. The visit button is above it. */}
+            <Link to={`/offices/${office.slug}`} className="truncate font-semibold after:absolute after:inset-0">
+              {office.name}
+            </Link>
+            {office.status === "suspended" && <SuspendedBadge />}
+          </div>
+          <div className="text-sm opacity-70 lg:hidden">
+            <p>
+              <LatestActivity office={office} />
+            </p>
+            <p>Created {created}</p>
+            <OfficeCounts office={office} />
+          </div>
+        </div>
       </div>
-      <div className="text-sm opacity-70 sm:flex sm:gap-1">
-        <p>
-          <LatestActivity office={office} />
-        </p>
-        <span aria-hidden="true" className="hidden sm:inline">
-          ·
-        </span>
-        <OfficeCounts office={office} />
-      </div>
-    </div>
-    {office.status === "active" && <VisitLink office={office} />}
-  </li>
+      <span className={cell}>{office.latestEventTime ? <PastTime time={office.latestEventTime} /> : "None yet"}</span>
+      <span className={cell}>{created}</span>
+      <span className={classNames(cell, "text-right tabular-nums")}>{office.playerCount}</span>
+      <span className={classNames(cell, "text-right tabular-nums")}>{office.gameCount}</span>
+      {office.status === "active" && <VisitLink office={office} />}
+    </li>
+  );
+};
+
+/** Never in the future, because the clock of the device that added an event can be fast. */
+const PastTime: React.FC<{ time: number }> = ({ time }) => (
+  <span className="lowercase">
+    <RelativeTime date={new Date(Math.min(time, Date.now()))} />
+  </span>
 );
 
 export const LatestActivity: React.FC<{ office: Office }> = ({ office }) =>
   office.latestEventTime ? (
     <>
-      {/* The clock of the device that added the event can be fast. */}
-      Last activity <RelativeTime date={new Date(Math.min(office.latestEventTime, Date.now()))} />
+      Last activity <PastTime time={office.latestEventTime} />
     </>
   ) : (
     <>No activity yet</>

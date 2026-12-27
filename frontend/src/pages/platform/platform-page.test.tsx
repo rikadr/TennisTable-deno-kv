@@ -68,16 +68,23 @@ describe("PlatformPage", () => {
 
   it("shows the last activity, players and games, with the latest office first, and only a visit button", async () => {
     localStorage.setItem("platform_token", "abc");
-    const old = { ...office, id: "2", slug: "old", name: "Old", latestEventTime: Date.now() - 3 * 24 * 3600_000 };
+    const old = {
+      ...office,
+      id: "2",
+      slug: "old",
+      name: "Old",
+      latestEventTime: Date.now() - 3 * 24 * 3600_000,
+      createdAt: new Date(Date.now() - 2 * 24 * 3600_000).toISOString(),
+    };
     const empty = { ...office, id: "3", slug: "empty", name: "Empty", latestEventTime: null, status: "suspended" };
     fetchMock.mockReturnValue(answer(200, { tenants: [old, empty, office] }));
     render(<PlatformPage />);
 
     const rows = await screen.findAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/Acme.*Last activity .*ago.*12 players · 1 game(?!s)/),
-      expect.stringMatching(/Old.*Last activity 3 days ago/),
-      expect.stringMatching(/Empty.*Suspended.*No activity yet/),
+      expect.stringMatching(/Acme.*Last activity .*ago.*Created .*12 players · 1 game(?!s)/),
+      expect.stringMatching(/Old.*Last activity 3 days ago.*Created 2 days ago/),
+      expect.stringMatching(/Empty.*Suspended.*No activity yet.*Created /),
     ]);
     expect(screen.queryByRole("button", { name: "Suspend" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Visit Acme" })).toHaveAttribute("href", "/acme");

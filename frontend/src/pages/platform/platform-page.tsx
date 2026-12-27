@@ -18,13 +18,21 @@ export const PlatformPage: React.FC = () => (
   <QueryClientProvider client={queryClient}>
     <BrowserRouter basename="/platform">
       <main className="min-h-svh px-4 py-8 bg-primary-background text-primary-text">
-        <div className="mx-auto max-w-2xl flex flex-col gap-6">
+        <Column>
           <PlatformContent />
-        </div>
+        </Column>
       </main>
     </BrowserRouter>
   </QueryClientProvider>
 );
+
+/** The list is a table on a wide screen, so it gets more space than the forms. */
+const Column: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const isList = useLocation().pathname === "/";
+  return (
+    <div className={classNames("mx-auto flex flex-col gap-6", isList ? "max-w-4xl" : "max-w-2xl")}>{children}</div>
+  );
+};
 
 const PlatformContent: React.FC = () => {
   const [hasToken, setHasToken] = useState(platformApi.hasToken);
