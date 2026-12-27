@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { queryClient } from "../../common/query-client";
 import { platformApi } from "./platform-api";
 import { PlatformPage } from "./platform-page";
@@ -12,6 +12,7 @@ const office = {
   theme: "default",
   gameLimitForRanked: 5,
   status: "active",
+  latestEventTime: Date.now() - 60_000,
 };
 const answer = (status: number, body: unknown) =>
   Promise.resolve({ status, ok: status < 300, json: () => Promise.resolve(body) } as Response);
@@ -20,6 +21,8 @@ let fetchMock: jest.Mock;
 beforeEach(() => {
   fetchMock = jest.fn();
   global.fetch = fetchMock;
+  window.scrollTo = jest.fn();
+  window.history.replaceState(null, "", "/platform");
 });
 afterEach(() => {
   queryClient.clear();
@@ -43,7 +46,7 @@ describe("PlatformPage", () => {
 
     fetchMock.mockReturnValueOnce(answer(200, { token: "abc" })).mockReturnValue(answer(200, { tenants: [office] }));
     logIn();
-    expect(await screen.findByRole("link", { name: "/acme" })).toHaveAttribute("href", "/acme");
+    expect(await screen.findByRole("link", { name: "Visit Acme" })).toHaveAttribute("href", "/acme");
     expect(fetchMock.mock.lastCall[1].headers.Authorization).toBe("Bearer abc");
   });
 
@@ -55,23 +58,55 @@ describe("PlatformPage", () => {
 
     fetchMock.mockReturnValueOnce(answer(200, { token: "new" })).mockReturnValue(answer(200, { tenants: [office] }));
     logIn();
-    expect(await screen.findByRole("link", { name: "/acme" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Visit Acme" })).toBeInTheDocument();
   });
 
-  it("suspends an office only after a confirmation, and blocks other actions until the answer", async () => {
+  it("shows the last activity, with the latest office first, and only a visit button", async () => {
+    localStorage.setItem("platform_token", "abc");
+    const old = { ...office, id: "2", slug: "old", name: "Old", latestEventTime: Date.now() - 3 * 24 * 3600_000 };
+    const empty = { ...office, id: "3", slug: "empty", name: "Empty", latestEventTime: null, status: "suspended" };
+    fetchMock.mockReturnValue(answer(200, { tenants: [empty, old, office] }));
+    render(<PlatformPage />);
+
+    const rows = await screen.findAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/Acme.*Last activity .*ago/),
+      expect.stringMatching(/Old.*Last activity 3 days ago/),
+      expect.stringMatching(/Empty.*Suspended.*No activity yet/),
+    ]);
+    expect(screen.queryByRole("button", { name: "Suspend" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Visit Acme" })).toHaveAttribute("href", "/acme");
+    expect(screen.queryByRole("link", { name: "Visit Empty" })).not.toBeInTheDocument();
+  });
+
+  it("suspends an office from its page, only after a confirmation", async () => {
     localStorage.setItem("platform_token", "abc");
     fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
     render(<PlatformPage />);
-    const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Suspend" }));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
+    expect(window.location.pathname).toBe("/platform/offices/acme");
 
-    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled());
-    expect(fetchMock.mock.lastCall[0]).toBe("http://localhost:8000/platform/tenants/1");
-    expect(JSON.parse(fetchMock.mock.lastCall[1].body)).toEqual({ status: "suspended" });
+    const changes = () => fetchMock.mock.calls.filter(([, { method }]) => method === "PATCH");
+    expect(changes()).toEqual([]);
+
+    fetchMock.mockReturnValue(answer(200, { tenants: [{ ...office, status: "suspended" }] }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
+    expect(await screen.findByRole("button", { name: "Activate" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open as admin" })).not.toBeInTheDocument();
+    expect(changes()).toHaveLength(1);
+    expect(changes()[0][0]).toBe("http://localhost:8000/platform/tenants/1");
+    expect(JSON.parse(changes()[0][1].body)).toEqual({ status: "suspended" });
     confirm.mockRestore();
+  });
+
+  it("says when there is no office with the address", async () => {
+    localStorage.setItem("platform_token", "abc");
+    window.history.replaceState(null, "", "/platform/offices/none");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    expect(await screen.findByText(/no office with the address \/none/)).toBeInTheDocument();
   });
 });
 
@@ -82,10 +117,18 @@ describe("platformApi", () => {
     localStorage.setItem("platform_token", "abc");
     localStorage.setItem("other:jwt-token", token("boss"));
     fetchMock.mockReturnValue(answer(200, { token: token("platform-admin") }));
-    await platformApi.logInToOffice({ ...office, status: "active" });
+    await platformApi.logInToOffice(office);
     expect(localStorage.getItem("acme:jwt-token")).toBe(token("platform-admin"));
 
     platformApi.logOut();
+    expect(Object.keys(localStorage)).toEqual(["other:jwt-token"]);
+  });
+
+  it("ends the admin login of a visited office, but not another login to it", () => {
+    localStorage.setItem("acme:jwt-token", token("platform-admin"));
+    localStorage.setItem("other:jwt-token", token("boss"));
+    platformApi.logOutOfOffice("acme");
+    platformApi.logOutOfOffice("other");
     expect(Object.keys(localStorage)).toEqual(["other:jwt-token"]);
   });
 });
