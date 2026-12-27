@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { queryClient } from "../../common/query-client";
 import { platformApi } from "./platform-api";
 import { PlatformPage } from "./platform-page";
@@ -35,6 +35,8 @@ const logIn = () => {
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 };
 
+const token = (username: string) => `x.${window.btoa(JSON.stringify({ username }))}.x`;
+
 describe("PlatformPage", () => {
   it("shows the offices after a login, and none before it", async () => {
     render(<PlatformPage />);
@@ -65,7 +67,7 @@ describe("PlatformPage", () => {
     localStorage.setItem("platform_token", "abc");
     const old = { ...office, id: "2", slug: "old", name: "Old", latestEventTime: Date.now() - 3 * 24 * 3600_000 };
     const empty = { ...office, id: "3", slug: "empty", name: "Empty", latestEventTime: null, status: "suspended" };
-    fetchMock.mockReturnValue(answer(200, { tenants: [empty, old, office] }));
+    fetchMock.mockReturnValue(answer(200, { tenants: [old, empty, office] }));
     render(<PlatformPage />);
 
     const rows = await screen.findAllByRole("listitem");
@@ -101,6 +103,44 @@ describe("PlatformPage", () => {
     confirm.mockRestore();
   });
 
+  it.each(["click", "auxclick", "contextmenu"])("visits an office as a normal visitor (%s)", async (event) => {
+    localStorage.setItem("platform_token", "abc");
+    localStorage.setItem("acme:jwt-token", token("platform-admin"));
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    const visit = await screen.findByRole("link", { name: "Visit Acme" });
+    visit.addEventListener("click", (click) => click.preventDefault());
+    fireEvent(visit, new MouseEvent(event, { bubbles: true, cancelable: true }));
+    expect(localStorage.getItem("acme:jwt-token")).toBeNull();
+  });
+
+  it("opens the settings with the latest values, not with the values from the list", async () => {
+    localStorage.setItem("platform_token", "abc");
+    fetchMock.mockReturnValueOnce(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    const link = await screen.findByRole("link", { name: "Acme" });
+    fetchMock.mockReturnValue(answer(200, { tenants: [{ ...office, name: "New name" }] }));
+    fireEvent.click(link);
+    expect(await screen.findByLabelText("Name")).toHaveValue("New name");
+  });
+
+  it.each([true, false])("opens a new office, unless the admin left the page (stays: %s)", async (stays) => {
+    localStorage.setItem("platform_token", "abc");
+    window.history.replaceState(null, "", "/platform/new-office");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    fireEvent.change(await screen.findByLabelText(/Address/), { target: { value: "acme" } });
+    let finish: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)));
+    fireEvent.submit(screen.getByRole("button", { name: "Create office" }));
+    if (!stays) fireEvent.click(screen.getByRole("link", { name: /All offices/ }));
+    await act(async () => {
+      finish(await answer(201, {}));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(window.location.pathname).toBe(stays ? "/platform/offices/acme" : "/platform");
+  });
+
   it("says when there is no office with the address", async () => {
     localStorage.setItem("platform_token", "abc");
     window.history.replaceState(null, "", "/platform/offices/none");
@@ -111,8 +151,6 @@ describe("PlatformPage", () => {
 });
 
 describe("platformApi", () => {
-  const token = (username: string) => `x.${window.btoa(JSON.stringify({ username }))}.x`;
-
   it("logs in to an office, and the log out ends only that login", async () => {
     localStorage.setItem("platform_token", "abc");
     localStorage.setItem("other:jwt-token", token("boss"));

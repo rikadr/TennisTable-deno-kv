@@ -57,7 +57,8 @@ const OfficeRow: React.FC<{ office: Office }> = ({ office }) => (
 export const LatestActivity: React.FC<{ office: Office }> = ({ office }) =>
   office.latestEventTime ? (
     <>
-      Last activity <RelativeTime date={new Date(office.latestEventTime)} />
+      {/* The clock of the device that added the event can be fast. */}
+      Last activity <RelativeTime date={new Date(Math.min(office.latestEventTime, Date.now()))} />
     </>
   ) : (
     <>No activity yet</>
@@ -70,6 +71,9 @@ export const VisitLink: React.FC<{ office: Office }> = ({ office }) => (
     aria-label={`Visit ${office.name}`}
     className={classNames(secondaryButton, "relative z-10 shrink-0")}
     onClick={() => platformApi.logOutOfOffice(office.slug)}
+    // The browser can also open the link in a new tab, with the middle button or from the menu.
+    onAuxClick={() => platformApi.logOutOfOffice(office.slug)}
+    onContextMenu={() => platformApi.logOutOfOffice(office.slug)}
   >
     Visit
   </a>

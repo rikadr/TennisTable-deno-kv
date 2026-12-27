@@ -19,15 +19,15 @@ export const OfficePage: React.FC = () => {
       <BackLink />
       {offices.isPending && <p>Loading...</p>}
       {offices.error && <ErrorText error={offices.error} />}
-      {offices.data && !office && <p>There is no office with the address /{slug}.</p>}
-      {office && <OfficeDetails key={office.id} office={office} />}
+      {offices.data && !office && !offices.error && <p>There is no office with the address /{slug}.</p>}
+      {office && <OfficeDetails key={office.id} office={office} isLatest={offices.isFetchedAfterMount} />}
     </>
   );
 };
 
-const OfficeDetails: React.FC<{ office: Office }> = ({ office }) => {
+const OfficeDetails: React.FC<{ office: Office; isLatest: boolean }> = ({ office, isLatest }) => {
   const isActive = office.status === "active";
-  const logIn = usePlatformMutation(platformApi.logInToOffice, () => window.location.assign(`/${office.slug}/admin`));
+  const logIn = usePlatformMutation(platformApi.logInToOffice);
 
   return (
     <>
@@ -50,7 +50,7 @@ const OfficeDetails: React.FC<{ office: Office }> = ({ office }) => {
               className={primaryButton}
               loading={logIn.isPending}
               loadingText="Opening..."
-              onClick={() => logIn.mutate(office)}
+              onClick={() => logIn.mutate(office, { onSuccess: () => window.location.assign(`/${office.slug}/admin`) })}
             >
               Open as admin
             </LoadingButton>
@@ -61,12 +61,17 @@ const OfficeDetails: React.FC<{ office: Office }> = ({ office }) => {
       </header>
 
       <Section title="Settings">
-        <OfficeSettingsForm
-          initial={office}
-          buttonClass={classNames(primaryButton, "sm:self-start")}
-          save={(changes) => platformApi.updateOffice({ id: office.id, ...changes }).finally(reloadOffices)}
-          savedMessage="Saved. It can take 1 minute before everyone gets the changes."
-        />
+        {/* The form keeps its first values, so it waits for the latest ones. */}
+        {isLatest ? (
+          <OfficeSettingsForm
+            initial={office}
+            buttonClass={classNames(primaryButton, "sm:self-start")}
+            save={(changes) => platformApi.updateOffice({ id: office.id, ...changes }).finally(reloadOffices)}
+            savedMessage="Saved. It can take 1 minute before everyone gets the changes."
+          />
+        ) : (
+          <p>Loading...</p>
+        )}
       </Section>
       <AdminLogin office={office} />
       <Status office={office} />

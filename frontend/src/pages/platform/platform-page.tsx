@@ -1,6 +1,6 @@
 import { QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { classNames } from "../../common/class-names";
 import { ErrorText, Field } from "../../common/form-field";
 import { LoadingButton } from "../../common/loading-button";
@@ -30,10 +30,12 @@ const PlatformContent: React.FC = () => {
   const [hasToken, setHasToken] = useState(platformApi.hasToken);
   const offices = useOffices({ enabled: hasToken });
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
   useEffect(() => {
-    // Not a short arrow function: scrollTo gives a promise in new browsers, and React would call it as a cleanup.
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    // The browser restores the position itself after the back button (POP).
+    // Braces are necessary: scrollTo gives a promise in new browsers, and React would call it as a cleanup.
+    if (navigationType !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
 
   if (!hasToken || offices.error instanceof LoginNeededError) {
     return (

@@ -11,9 +11,7 @@ import { usePlatformMutation } from "./use-offices";
 
 export const NewOfficePage: React.FC = () => {
   const navigate = useNavigate();
-  const create = usePlatformMutation(platformApi.createOffice, ({ slug }) =>
-    navigate(`/offices/${slug}`, { replace: true }),
-  );
+  const create = usePlatformMutation(platformApi.createOffice);
   return (
     <>
       <BackLink />
@@ -23,7 +21,12 @@ export const NewOfficePage: React.FC = () => {
         onSubmit={(event) => {
           event.preventDefault();
           const form = event.currentTarget;
-          create.mutate({ slug: readText(form, "slug"), ...readOfficeFields(form), ...readCredentials(form) });
+          const slug = readText(form, "slug");
+          create.mutate(
+            { slug, ...readOfficeFields(form), ...readCredentials(form) },
+            // Here and not in the hook: React Query skips it if the admin left the page.
+            { onSuccess: () => navigate(`/offices/${slug}`, { replace: true }) },
+          );
         }}
       >
         <Section title="Office">
