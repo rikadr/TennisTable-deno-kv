@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { queryClient } from "../../common/query-client";
 import { platformApi } from "./platform-api";
 import { PlatformPage } from "./platform-page";
@@ -12,15 +12,28 @@ const office = {
   theme: "default",
   gameLimitForRanked: 5,
   status: "active",
+  createdAt: "2026-01-01T00:00:00Z",
   latestEventTime: Date.now() - 60_000,
+  playerCount: 12,
+  gameCount: 1,
 };
 const answer = (status: number, body: unknown) =>
   Promise.resolve({ status, ok: status < 300, json: () => Promise.resolve(body) } as Response);
+
+const setScreen = (screen: "phone" | "wide") => {
+  window.matchMedia = () =>
+    ({
+      matches: screen === "wide",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList;
+};
 
 let fetchMock: jest.Mock;
 beforeEach(() => {
   fetchMock = jest.fn();
   global.fetch = fetchMock;
+  setScreen("phone");
   window.scrollTo = jest.fn();
   window.history.replaceState(null, "", "/platform");
 });
@@ -63,22 +76,113 @@ describe("PlatformPage", () => {
     expect(await screen.findByRole("link", { name: "Visit Acme" })).toBeInTheDocument();
   });
 
-  it("shows the last activity, with the latest office first, and only a visit button", async () => {
+  it("shows the last activity, players and games, with the latest office first, and only a visit button", async () => {
     localStorage.setItem("platform_token", "abc");
-    const old = { ...office, id: "2", slug: "old", name: "Old", latestEventTime: Date.now() - 3 * 24 * 3600_000 };
+    const old = {
+      ...office,
+      id: "2",
+      slug: "old",
+      name: "Old",
+      latestEventTime: Date.now() - 3 * 24 * 3600_000,
+      createdAt: new Date(Date.now() - 2 * 24 * 3600_000).toISOString(),
+    };
     const empty = { ...office, id: "3", slug: "empty", name: "Empty", latestEventTime: null, status: "suspended" };
     fetchMock.mockReturnValue(answer(200, { tenants: [old, empty, office] }));
     render(<PlatformPage />);
 
     const rows = await screen.findAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/Acme.*Last activity .*ago/),
-      expect.stringMatching(/Old.*Last activity 3 days ago/),
-      expect.stringMatching(/Empty.*Suspended.*No activity yet/),
+      expect.stringMatching(/Acme.*Last activity .*ago.*Created .*12 players · 1 game(?!s)/),
+      expect.stringMatching(/Old.*Last activity 3 days ago.*Created 2 days ago/),
+      expect.stringMatching(/Empty.*Suspended.*No activity yet.*Created /),
     ]);
     expect(screen.queryByRole("button", { name: "Suspend" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Visit Acme" })).toHaveAttribute("href", "/acme");
     expect(screen.queryByRole("link", { name: "Visit Empty" })).not.toBeInTheDocument();
+  });
+
+  it("sorts the offices, and remembers the choice", async () => {
+    localStorage.setItem("platform_token", "abc");
+    const make = (name: string, createdAt: string, latestEventTime: number | null, counts: number[]) => ({
+      ...office,
+      id: name,
+      slug: name.toLowerCase(),
+      name,
+      createdAt,
+      latestEventTime,
+      playerCount: counts[0],
+      gameCount: counts[1],
+    });
+    const tenants = [
+      make("Empty", "2026-12-04T00:00:00Z", null, [0, 0]),
+      make("Bravo", "2026-12-02T00:00:00Z", 9000, [5, 10]),
+      make("alfa", "2026-12-03T00:00:00Z", 7000, [5, 90]),
+      make("Delta", "2026-12-01T00:00:00Z", 8000, [7, 50]),
+    ];
+    fetchMock.mockReturnValue(answer(200, { tenants }));
+    const { unmount } = render(<PlatformPage />);
+    const names = () =>
+      screen.getAllByRole("link", { name: /^(Empty|Bravo|alfa|Delta)$/ }).map((link) => link.textContent);
+    const dropdown = await screen.findByLabelText("Sort by");
+    expect(dropdown).toHaveValue("Last activity");
+    expect(names()).toEqual(["Bravo", "Delta", "alfa", "Empty"]);
+
+    const expected = {
+      Oldest: ["Delta", "Bravo", "alfa", "Empty"],
+      Newest: ["Empty", "alfa", "Bravo", "Delta"],
+      Players: ["Delta", "alfa", "Bravo", "Empty"],
+      Name: ["alfa", "Bravo", "Delta", "Empty"],
+      Games: ["alfa", "Delta", "Bravo", "Empty"],
+    };
+    for (const [sort, order] of Object.entries(expected)) {
+      fireEvent.change(dropdown, { target: { value: sort } });
+      expect([sort, names()]).toEqual([sort, order]);
+    }
+
+    unmount();
+    render(<PlatformPage />);
+    expect(await screen.findByLabelText("Sort by")).toHaveValue("Games");
+  });
+
+  it("uses the default sort when the stored sort does not exist", async () => {
+    localStorage.setItem("platform_token", "abc");
+    localStorage.setItem("platform-sort", "Colour");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office, { ...office, id: "2", name: "Other" }] }));
+    render(<PlatformPage />);
+    expect(await screen.findByLabelText("Sort by")).toHaveValue("Last activity");
+  });
+
+  it("is a table on a wide screen, and a click on a row opens the office", async () => {
+    setScreen("wide");
+    localStorage.setItem("platform_token", "abc");
+    const day = 24 * 3600_000;
+    const old = {
+      ...office,
+      latestEventTime: Date.now() - 3 * day,
+      createdAt: new Date(Date.now() - 9 * day).toISOString(),
+    };
+    fetchMock.mockReturnValue(answer(200, { tenants: [old] }));
+    render(<PlatformPage />);
+
+    expect((await screen.findAllByRole("columnheader")).map((cell) => cell.textContent)).toEqual([
+      "Office",
+      "Last activity",
+      "Created",
+      "Players",
+      "Games",
+      "",
+    ]);
+    const cells = screen.getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells).toEqual([
+      expect.stringContaining("Acme"),
+      expect.stringContaining("3 days ago"),
+      expect.stringContaining("9 days ago"),
+      "12",
+      "1",
+      "Visit",
+    ]);
+    fireEvent.click(screen.getByText("12"));
+    expect(window.location.pathname).toBe("/platform/offices/acme");
   });
 
   it("suspends an office from its page, only after a confirmation", async () => {
@@ -121,7 +225,64 @@ describe("PlatformPage", () => {
     const link = await screen.findByRole("link", { name: "Acme" });
     fetchMock.mockReturnValue(answer(200, { tenants: [{ ...office, name: "New name" }] }));
     fireEvent.click(link);
-    expect(await screen.findByLabelText("Name")).toHaveValue("New name");
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+    await screen.findByRole("heading", { name: "New name" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("New name");
+  });
+
+  it("shows the settings as text, and a form only after a click on a button", async () => {
+    localStorage.setItem("platform_token", "abc");
+    window.history.replaceState(null, "", "/platform/offices/acme");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    await screen.findByRole("heading", { name: "Acme" });
+    const settings = within(screen.getByRole("region", { name: "Settings" }));
+    const values = () => settings.getAllByRole("definition").map((value) => value.textContent);
+    expect(values()).toEqual(["Acme", "T", "🏓", "default", "5"]);
+    expect(screen.getByText("12 players · 1 game")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Not saved" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not saved")).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.every(([, { method }]) => method === "GET")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Acme");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Acme AS" } });
+    // The save works, but the load after it fails.
+    fetchMock.mockReturnValueOnce(answer(200, {})).mockReturnValue(answer(500, { error: "No connection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(values()).toEqual(["Acme AS", "T", "🏓", "default", "5"]);
+    expect(screen.getByText("No connection")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+  });
+
+  it("opens the admin form with a button, and closes it after a save", async () => {
+    localStorage.setItem("platform_token", "abc");
+    window.history.replaceState(null, "", "/platform/offices/acme");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    expect(screen.getByRole("region", { name: "Admin login" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Admin login" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "boss" } });
+    fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "new-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save admin" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("boss can now log in");
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+    const [url, { body }] = fetchMock.mock.calls.find(([, { method }]) => method === "PUT");
+    expect(url).toBe("http://localhost:8000/platform/tenants/1/admin");
+    expect(JSON.parse(body)).toEqual({ username: "boss", password: "new-password" });
   });
 
   it.each([true, false])("opens a new office, unless the admin left the page (stays: %s)", async (stays) => {

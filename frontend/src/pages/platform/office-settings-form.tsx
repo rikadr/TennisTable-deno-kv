@@ -4,14 +4,18 @@ import { ErrorText } from "../../common/form-field";
 import { LoadingButton } from "../../common/loading-button";
 import { changedFields, OfficeFieldInputs, readOfficeFields } from "./office-fields";
 import { OfficeFields } from "./platform-api";
+import { FormButtons } from "./platform-ui";
 
 type Props = {
   initial: OfficeFields;
   /** All themes if this is empty. */
   availableThemes?: (current: string) => string[];
   save: (changes: Partial<OfficeFields>) => Promise<unknown>;
-  savedMessage: React.ReactNode;
+  savedMessage?: React.ReactNode;
   buttonClass: string;
+  onSaved?: () => void;
+  /** Shows a cancel button. */
+  onCancel?: () => void;
 };
 
 /** The form for the settings of an existing office, for a platform admin and for an admin of the office. */
@@ -21,13 +25,18 @@ export const OfficeSettingsForm: React.FC<Props> = ({
   save: saveChanges,
   savedMessage,
   buttonClass,
+  onSaved,
+  onCancel,
 }) => {
   // The values that the form showed when it opened or was last saved. A later load does not change them.
   const [saved, setSaved] = useState<OfficeFields>(initial);
   const save = useMutation({
     mutationFn: saveChanges,
     throwOnError: false,
-    onSuccess: (_, changes) => setSaved({ ...saved, ...changes }),
+    onSuccess: (_, changes) => {
+      setSaved({ ...saved, ...changes });
+      onSaved?.();
+    },
   });
 
   return (
@@ -51,10 +60,12 @@ export const OfficeSettingsForm: React.FC<Props> = ({
       <fieldset disabled={save.isPending} className="flex flex-col gap-4">
         <OfficeFieldInputs office={saved} themes={availableThemes?.(saved.theme)} />
         <ErrorText error={save.error} />
-        {save.isSuccess && <p role="status">{savedMessage}</p>}
-        <LoadingButton type="submit" className={buttonClass} loading={save.isPending}>
-          Save
-        </LoadingButton>
+        {save.isSuccess && savedMessage && <p role="status">{savedMessage}</p>}
+        <FormButtons onCancel={onCancel}>
+          <LoadingButton type="submit" className={buttonClass} loading={save.isPending}>
+            Save
+          </LoadingButton>
+        </FormButtons>
       </fieldset>
     </form>
   );

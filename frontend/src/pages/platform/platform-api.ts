@@ -4,8 +4,13 @@ import { JWT_TOKEN_NAME, parseJwt } from "../../services/auth";
 export type Office = TenantConfig & {
   id: string;
   status: "active" | "suspended";
+  /** ISO 8601. */
+  createdAt: string;
   /** Null for an office without events. */
   latestEventTime: number | null;
+  /** All players and games that were created, also the deactivated and deleted ones. */
+  playerCount: number;
+  gameCount: number;
 };
 export type OfficeFields = Omit<TenantConfig, "slug">;
 export type Credentials = { username: string; password: string };
