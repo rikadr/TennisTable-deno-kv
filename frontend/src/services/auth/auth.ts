@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { session } from "./session";
 import { httpClient } from "../../common/http-client";
+import { apiUrl } from "../../client/tenant/tenant";
 
 export const useAuth = () => {
   return {
@@ -8,7 +9,7 @@ export const useAuth = () => {
       // Handle failures inline in the UI instead of throwing to an error boundary.
       throwOnError: false,
       mutationFn: async (data: { username: string; password: string }) => {
-        const response = await fetch(`${process.env.REACT_APP_API_BASE_URL}/user/login`, {
+        const response = await fetch(apiUrl("/user/login"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
@@ -30,13 +31,13 @@ export const useAuth = () => {
 
 export const auth = {
   async updateRole(data: { username: string; role: string }) {
-    return httpClient(`${process.env.REACT_APP_API_BASE_URL}/user/${data.username}/role`, {
+    return httpClient(apiUrl(`/user/${data.username}/role`), {
       method: "PUT",
       body: JSON.stringify({ role: data.role }),
     });
   },
   async signup(username: string, password: string) {
-    const response = await fetch(`${process.env.REACT_APP_API_BASE_URL}/user/sign-up`, {
+    const response = await fetch(apiUrl("/user/sign-up"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
@@ -53,7 +54,7 @@ export const auth = {
     session.token = json.token;
   },
   async deleteUser(username: string) {
-    const response = await httpClient(`${process.env.REACT_APP_API_BASE_URL}/user/${username}`, {
+    const response = await httpClient(apiUrl(`/user/${username}`), {
       method: "DELETE",
     });
 

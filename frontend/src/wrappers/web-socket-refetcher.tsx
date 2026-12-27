@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useWebSocket, WS_MESSAGE } from "../hooks/use-web-socket";
 import { useEffect, useState, useRef } from "react";
 import { clearEventsLocalStorageCache, useEventDbContext } from "./event-db-context";
+import { apiUrl } from "../client/tenant/tenant";
 
 type Props = {
   children: React.ReactNode;
@@ -60,7 +61,7 @@ export const WebSocketRefetcher: React.FC<Props> = ({ children }) => {
     }
   }
 
-  const { webSocket } = useWebSocket(process.env.REACT_APP_API_BASE_URL + "/ws-updates", {
+  const { webSocket } = useWebSocket(apiUrl("/ws-updates"), {
     onMessage,
     onClose() {
       setConnectionId(undefined);

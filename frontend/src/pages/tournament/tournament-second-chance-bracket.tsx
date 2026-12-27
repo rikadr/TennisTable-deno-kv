@@ -8,6 +8,7 @@ import {
   TournamentGameListCard,
   TreeListToggle,
 } from "./tournament-bracket";
+import { storageKey } from "../../client/tenant/tenant";
 
 export const TournamentSecondChanceBracket = ({
   tournament,
@@ -19,7 +20,7 @@ export const TournamentSecondChanceBracket = ({
   }>;
 }) => {
   const [showAsList, setShowAsList] = useSessionStorage(
-    `show-losers-tournament-as-list${tournament.id}`,
+    storageKey(`show-losers-tournament-as-list${tournament.id}`),
     window.innerWidth < 1_000,
   );
   const secondChanceBracket = tournament.bracket?.losersBracket;

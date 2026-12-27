@@ -6,7 +6,7 @@ import "@testing-library/jest-dom";
 global.TextEncoder = TextEncoder as typeof global.TextEncoder;
 global.TextDecoder = TextDecoder as typeof global.TextDecoder;
 
-// Tests are written against the guest client config, so REACT_APP_CLIENT stays unset.
+// Tests are written against the guest client config, so they set no tenant.
 process.env.REACT_APP_API_BASE_URL = "http://localhost:8000";
 process.env.REACT_APP_IMAGE_KIT_PUBLIC_KEY = "test_key";
 

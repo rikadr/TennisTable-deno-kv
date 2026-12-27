@@ -1,15 +1,17 @@
-const JWT_TOKEN_NAME = "jwt-token";
+import { storageKey } from "../../client/tenant/tenant";
+
+export const JWT_TOKEN_NAME = "jwt-token";
 
 export const session = {
   get token() {
-    return localStorage.getItem(JWT_TOKEN_NAME) ?? undefined;
+    return localStorage.getItem(storageKey(JWT_TOKEN_NAME)) ?? undefined;
   },
 
   set token(value: string | undefined) {
     if (value === undefined) {
-      localStorage.removeItem(JWT_TOKEN_NAME);
+      localStorage.removeItem(storageKey(JWT_TOKEN_NAME));
     } else {
-      localStorage.setItem(JWT_TOKEN_NAME, value);
+      localStorage.setItem(storageKey(JWT_TOKEN_NAME), value);
     }
   },
 
@@ -38,7 +40,7 @@ export const session = {
   },
 };
 
-function parseJwt(token: string) {
+export function parseJwt(token: string) {
   var base64Url = token.split(".")[1];
   var base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
   var jsonPayload = decodeURIComponent(

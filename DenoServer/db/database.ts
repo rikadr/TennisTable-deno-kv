@@ -50,6 +50,36 @@ export type LiveGameState = {
   updatedAt: number;
 };
 
+export type Tenant = {
+  /** Value of the client_id column on the rows of the tenant. Never changes. */
+  id: string;
+  /** Name of the tenant in the URL. */
+  slug: string;
+  name: string;
+  title: string;
+  favicon: string;
+  theme: string;
+  gameLimitForRanked: number;
+  status: "active" | "suspended";
+};
+
+/** The slug never changes, because players save and share links with it. */
+export type TenantChanges = Partial<Omit<Tenant, "id" | "slug">>;
+
+/** Can manage all tenants. Has no relation to the users of a tenant. */
+export type PlatformAdmin = { username: string; password: string };
+
+export interface Storage {
+  /** A database that can only read and write the rows of one tenant. */
+  forTenant(tenantId: string): Database;
+  getTenantBySlug(slug: string): Promise<Tenant | null>;
+  getTenantById(id: string): Promise<Tenant | null>;
+  findAllTenants(): Promise<Tenant[]>;
+  createTenant(tenant: Tenant): Promise<void>;
+  updateTenant(id: string, changes: TenantChanges): Promise<void>;
+  getPlatformAdmin(username: string): Promise<PlatformAdmin | null>;
+}
+
 export interface Database {
   // Events
   storeEvent(event: EventType): Promise<void>;

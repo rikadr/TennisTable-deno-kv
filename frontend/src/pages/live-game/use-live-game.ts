@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { httpClient } from "../../common/http-client";
 import { emptyLiveGame, LiveGameState } from "./live-game-types";
 import { queryClient } from "../../common/query-client";
+import { apiUrl } from "../../client/tenant/tenant";
 
 const LIVE_GAME_QUERY_KEY = ["live-game"];
 
@@ -19,7 +20,7 @@ export function useLiveGameQuery(options?: {
     enabled: options?.enabled ?? true,
     queryKey: LIVE_GAME_QUERY_KEY,
     queryFn: async () => {
-      const res = await fetch(`${process.env.REACT_APP_API_BASE_URL}/live-game`);
+      const res = await fetch(apiUrl("/live-game"));
       if (!res.ok) {
         throw new Error(`HTTP error ${res.status}: ${res.statusText}`);
       }
@@ -38,7 +39,7 @@ export function useLiveGameQuery(options?: {
 export function useUpdateLiveGameMutation() {
   return useMutation({
     mutationFn: async (state: LiveGameState) => {
-      const res = await httpClient(`${process.env.REACT_APP_API_BASE_URL}/live-game`, {
+      const res = await httpClient(apiUrl("/live-game"), {
         method: "PUT",
         body: JSON.stringify(state),
       });
@@ -53,7 +54,7 @@ export function useUpdateLiveGameMutation() {
 export function useClearLiveGameMutation() {
   return useMutation({
     mutationFn: async () => {
-      await httpClient(`${process.env.REACT_APP_API_BASE_URL}/live-game`, {
+      await httpClient(apiUrl("/live-game"), {
         method: "DELETE",
       });
     },

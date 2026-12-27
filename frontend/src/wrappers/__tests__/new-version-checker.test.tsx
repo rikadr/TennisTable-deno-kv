@@ -7,6 +7,7 @@ import {
   NewVersionChecker,
   SNOOZE_MS,
 } from "../new-version-checker";
+import { setTenant } from "../../client/tenant/tenant";
 import { reloadPage } from "../../common/reload-page";
 import { ONE_SECOND } from "../../common/time-in-ms";
 
@@ -105,10 +106,17 @@ describe("NewVersionChecker", () => {
     expect(reloadPageMock).not.toHaveBeenCalled();
   });
 
-  it("reloads the TV overlay at once, without the popup", async () => {
+  it.each([
+    ["/live-game/overlay", undefined],
+    ["/optio/live-game/overlay", "optio"],
+    ["/Optio/live-game/overlay", "optio"],
+  ])("reloads the TV overlay on %s at once, without the popup", async (path, slug) => {
+    if (slug) {
+      setTenant({ slug, name: "", title: "", favicon: "", theme: "", gameLimitForRanked: 5 });
+    }
     scriptTag = addRunningBundleScript();
     mockFetchReturning(NEW_BUNDLE);
-    window.history.pushState({}, "", "/live-game/overlay");
+    window.history.pushState({}, "", path);
     try {
       render(<NewVersionChecker />);
 
@@ -117,6 +125,7 @@ describe("NewVersionChecker", () => {
       expect(reloadPageMock).toHaveBeenCalled();
       expect(screen.queryByText(/new version available/i)).not.toBeInTheDocument();
     } finally {
+      setTenant(undefined);
       window.history.pushState({}, "", "/");
     }
   });

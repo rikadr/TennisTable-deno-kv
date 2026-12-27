@@ -1,7 +1,7 @@
 import { TennisTable } from "../tennis-table";
 import { EventType, EventTypeEnum } from "../event-store/event-types";
 
-// Tests run against the guest client config (REACT_APP_CLIENT unset),
+// Tests run against the guest client config (no tenant),
 // where gameLimitForRanked = 5.
 
 function playerEvent(stream: string, name: string, time: number): EventType {

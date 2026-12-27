@@ -1,5 +1,6 @@
 import { Database as SqliteDb } from "@db/sqlite";
-import type { Database, LiveGameState, User } from "./database.ts";
+import { hashSync } from "bcrypt";
+import type { Database, LiveGameState, PlatformAdmin, Storage, Tenant, TenantChanges, User } from "./database.ts";
 import type { EventType } from "../event-store/event-types.ts";
 
 interface EventRow {
@@ -9,7 +10,107 @@ interface EventRow {
   data: string;
 }
 
-export class SqliteDatabase implements Database {
+const LOCAL_TENANTS: Tenant[] = ["local", "guest"].map((id) => ({
+  id,
+  slug: id,
+  name: id === "local" ? "Local dev" : "Guest",
+  title: "Tennis🏆💔Table",
+  favicon: "🏓",
+  theme: "default",
+  gameLimitForRanked: id === "local" ? 30 : 5,
+  status: "active",
+}));
+
+/** Each tenant has its own database file in the directory. The tenants are in platform.db. */
+export class SqliteStorage implements Storage {
+  private databases = new Map<string, SqliteDatabase>();
+
+  private platform: SqliteDb;
+
+  constructor(private directory: string) {
+    Deno.mkdirSync(directory, { recursive: true });
+    this.platform = new SqliteDb(`${directory}/platform.db`);
+    this.platform.exec(`
+      CREATE TABLE IF NOT EXISTS tenants (
+        id                 TEXT PRIMARY KEY,
+        slug               TEXT NOT NULL UNIQUE,
+        name               TEXT NOT NULL,
+        title              TEXT NOT NULL,
+        favicon            TEXT NOT NULL,
+        theme              TEXT NOT NULL,
+        gameLimitForRanked INTEGER NOT NULL,
+        status             TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS platform_admins (
+        username TEXT PRIMARY KEY,
+        password TEXT NOT NULL
+      );
+    `);
+    if (this.platform.prepare("SELECT id FROM tenants LIMIT 1").get()) return;
+
+    for (const tenant of LOCAL_TENANTS) {
+      this.insertTenant(tenant);
+    }
+    this.platform.prepare("INSERT INTO platform_admins (username, password) VALUES (?, ?)").run(
+      "admin",
+      hashSync("admin"),
+    );
+  }
+
+  private insertTenant(tenant: Tenant) {
+    this.platform.prepare(
+      `INSERT INTO tenants (id, slug, name, title, favicon, theme, gameLimitForRanked, status)
+       VALUES (:id, :slug, :name, :title, :favicon, :theme, :gameLimitForRanked, :status)`,
+    ).run(tenant);
+  }
+
+  forTenant(tenantId: string): Database {
+    let database = this.databases.get(tenantId);
+    if (!database) {
+      database = new SqliteDatabase(`${this.directory}/${tenantId}.db`);
+      this.databases.set(tenantId, database);
+    }
+    return database;
+  }
+
+  getTenantBySlug(slug: string): Promise<Tenant | null> {
+    return Promise.resolve(this.platform.prepare("SELECT * FROM tenants WHERE slug = ?").get<Tenant>(slug) ?? null);
+  }
+
+  getTenantById(id: string): Promise<Tenant | null> {
+    return Promise.resolve(this.platform.prepare("SELECT * FROM tenants WHERE id = ?").get<Tenant>(id) ?? null);
+  }
+
+  findAllTenants(): Promise<Tenant[]> {
+    return Promise.resolve(this.platform.prepare("SELECT * FROM tenants ORDER BY slug").all<Tenant>());
+  }
+
+  async createTenant(tenant: Tenant): Promise<void> {
+    this.insertTenant(tenant);
+  }
+
+  async updateTenant(id: string, changes: TenantChanges): Promise<void> {
+    const existing = await this.getTenantById(id);
+    if (!existing) {
+      throw new Error("Tenant not found");
+    }
+    const { slug: _slug, ...values } = { ...existing, ...changes };
+    this.platform.prepare(
+      `UPDATE tenants SET name = :name, title = :title, favicon = :favicon, theme = :theme,
+       gameLimitForRanked = :gameLimitForRanked, status = :status WHERE id = :id`,
+    ).run(values);
+  }
+
+  getPlatformAdmin(username: string): Promise<PlatformAdmin | null> {
+    return Promise.resolve(
+      this.platform.prepare("SELECT username, password FROM platform_admins WHERE username = ?")
+        .get<PlatformAdmin>(username) ?? null,
+    );
+  }
+}
+
+class SqliteDatabase implements Database {
   private db: SqliteDb;
 
   constructor(path: string) {

@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import type { Database, LiveGameState, User } from "./database.ts";
+import type { Database, LiveGameState, PlatformAdmin, Storage, Tenant, TenantChanges, User } from "./database.ts";
 import type { EventType } from "../event-store/event-types.ts";
 
 interface EventRow {
@@ -9,11 +9,27 @@ interface EventRow {
   data: Record<string, unknown>;
 }
 
-export class SupabaseDatabase implements Database {
-  private client: SupabaseClient;
-  private clientId: string;
+interface TenantRow {
+  id: string;
+  slug: string;
+  name: string;
+  title: string;
+  favicon: string;
+  theme: string;
+  game_limit_for_ranked: number;
+  status: Tenant["status"];
+}
 
-  constructor(url: string, apiKey: string, clientId: string) {
+const TENANT_COLUMNS = "id, slug, name, title, favicon, theme, game_limit_for_ranked, status";
+
+function toTenant({ game_limit_for_ranked, ...tenant }: TenantRow): Tenant {
+  return { ...tenant, gameLimitForRanked: game_limit_for_ranked };
+}
+
+export class SupabaseStorage implements Storage {
+  private client: SupabaseClient;
+
+  constructor(url: string, apiKey: string) {
     this.client = createClient(url, apiKey, {
       global: {
         headers: { apikey: apiKey },
@@ -23,6 +39,91 @@ export class SupabaseDatabase implements Database {
         persistSession: false,
       },
     });
+  }
+
+  forTenant(tenantId: string): Database {
+    return new SupabaseDatabase(this.client, tenantId);
+  }
+
+  getTenantBySlug(slug: string): Promise<Tenant | null> {
+    return this.getTenant("slug", slug);
+  }
+
+  getTenantById(id: string): Promise<Tenant | null> {
+    return this.getTenant("id", id);
+  }
+
+  private async getTenant(column: "id" | "slug", value: string): Promise<Tenant | null> {
+    const { data, error } = await this.client
+      .from("tenants")
+      .select(TENANT_COLUMNS)
+      .eq(column, value)
+      .maybeSingle<TenantRow>();
+    if (error) {
+      throw new Error(`Failed to get tenant: ${error.message}`);
+    }
+    return data && toTenant(data);
+  }
+
+  async findAllTenants(): Promise<Tenant[]> {
+    const rows: TenantRow[] = [];
+    // Supabase returns a maximum of 1000 rows for each request.
+    const pageSize = 1000;
+
+    while (true) {
+      const { data, error } = await this.client
+        .from("tenants")
+        .select(TENANT_COLUMNS)
+        .order("slug")
+        .range(rows.length, rows.length + pageSize - 1)
+        .returns<TenantRow[]>();
+      if (error) {
+        throw new Error(`Failed to get tenants: ${error.message}`);
+      }
+      rows.push(...data);
+      if (data.length < pageSize) return rows.map(toTenant);
+    }
+  }
+
+  async createTenant({ gameLimitForRanked, ...tenant }: Tenant): Promise<void> {
+    const { error } = await this.client
+      .from("tenants")
+      .insert({ ...tenant, game_limit_for_ranked: gameLimitForRanked });
+    if (error) {
+      throw new Error(`Failed to create tenant: ${error.message}`);
+    }
+  }
+
+  async updateTenant(id: string, { gameLimitForRanked, ...changes }: TenantChanges): Promise<void> {
+    // The request leaves out a value that is undefined.
+    const { error } = await this.client
+      .from("tenants")
+      .update({ ...changes, game_limit_for_ranked: gameLimitForRanked })
+      .eq("id", id);
+    if (error) {
+      throw new Error(`Failed to update tenant: ${error.message}`);
+    }
+  }
+
+  async getPlatformAdmin(username: string): Promise<PlatformAdmin | null> {
+    const { data, error } = await this.client
+      .from("platform_admins")
+      .select("username, password")
+      .eq("username", username)
+      .maybeSingle<PlatformAdmin>();
+    if (error) {
+      throw new Error(`Failed to get platform admin: ${error.message}`);
+    }
+    return data;
+  }
+}
+
+class SupabaseDatabase implements Database {
+  private client: SupabaseClient;
+  private clientId: string;
+
+  constructor(client: SupabaseClient, clientId: string) {
+    this.client = client;
     this.clientId = clientId;
   }
 

@@ -1,6 +1,7 @@
 import { upload } from "@imagekit/react";
 import { httpClient } from "../../common/http-client";
 import { ImageSize } from "./crop-math";
+import { apiUrl } from "../../client/tenant/tenant";
 
 /** The size the app stores. The picture is never shown larger than this. */
 const OUTPUT_SIZE = 512;
@@ -50,7 +51,7 @@ export async function cropToFile(image: CanvasImageSource, rect: SourceRect, fil
 
 /** Sends the picture to ImageKit, under the id of the player. */
 export async function uploadProfilePicture(file: File, playerId: string): Promise<void> {
-  const authUrl = new URL(`${process.env.REACT_APP_API_BASE_URL}/image-kit-auth`);
+  const authUrl = new URL(apiUrl("/image-kit-auth"));
   const auth = await httpClient(authUrl, { method: "GET" }).then((response) => response.json());
 
   await upload({

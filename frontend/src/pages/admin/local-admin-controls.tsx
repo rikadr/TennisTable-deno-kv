@@ -4,14 +4,16 @@ import { classNames } from "../../common/class-names";
 import { httpClient } from "../../common/http-client";
 import { LoadingButton } from "../../common/loading-button";
 import { GenerateMockData } from "./mock-data/generate-mock-data";
+import { apiUrl, storageKey } from "../../client/tenant/tenant";
 
-const LOCAL_API_BASE = process.env.REACT_APP_API_BASE_URL || "http://localhost:8000";
 const LOCAL_STORAGE_KEY = "tennis-table-events";
 
+const PRODUCTION_API = "https://tennis-table-optio.rikadr.deno.net";
+
 const PRODUCTION_ENVIRONMENTS = [
-  { name: "Optio", url: "https://tennis-table-optio.rikadr.deno.net" },
-  { name: "Tryvann Skimore", url: "https://tennis-table-tryvann.rikadr.deno.net" },
-  { name: "Deepinsight", url: "https://tennis-table-deepinsight.rikadr.deno.net" },
+  { name: "Optio", slug: "optio" },
+  { name: "Skimore", slug: "skimore" },
+  { name: "Deepinsight", slug: "deepinsight" },
 ];
 
 export const LocalAdminControls: React.FC = () => {
@@ -19,13 +21,13 @@ export const LocalAdminControls: React.FC = () => {
 
   const deleteMutation = useMutation({
     mutationFn: () =>
-      httpClient(`${LOCAL_API_BASE}/events`, {
+      httpClient(apiUrl("/events"), {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
       }).then((res) => {
         if (!res.ok) throw new Error(`Delete failed: ${res.statusText}`);
         // Clear localStorage cache
-        localStorage.removeItem(LOCAL_STORAGE_KEY);
+        localStorage.removeItem(storageKey(LOCAL_STORAGE_KEY));
       }),
   });
 
@@ -33,7 +35,7 @@ export const LocalAdminControls: React.FC = () => {
     mutationFn: async () => {
       await deleteMutation.mutateAsync();
 
-      const res = await httpClient(`${selectedEnv.url}/events`, {
+      const res = await httpClient(`${PRODUCTION_API}/t/${selectedEnv.slug}/events`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
       });
@@ -41,7 +43,7 @@ export const LocalAdminControls: React.FC = () => {
 
       const events = await res.json();
 
-      const postRes = await httpClient(`${LOCAL_API_BASE}/events`, {
+      const postRes = await httpClient(apiUrl("/events"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(events),
@@ -49,7 +51,7 @@ export const LocalAdminControls: React.FC = () => {
       if (!postRes.ok) throw new Error(`Post failed: ${postRes.statusText}`);
 
       // Clear localStorage cache so it refetches
-      localStorage.removeItem(LOCAL_STORAGE_KEY);
+      localStorage.removeItem(storageKey(LOCAL_STORAGE_KEY));
 
       return { count: events.length, env: selectedEnv.name };
     },

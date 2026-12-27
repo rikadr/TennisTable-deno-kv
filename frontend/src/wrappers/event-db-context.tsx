@@ -6,21 +6,22 @@ import { EventType } from "../client/client-db/event-store/event-types";
 import { PingPongLoader } from "../common/ping-loader";
 import { useAutoSeedTournaments } from "../hooks/use-auto-seed-tournaments";
 import { useAchievementsSnapshot } from "../hooks/use-achievements-snapshot";
+import { apiUrl, storageKey } from "../client/tenant/tenant";
 
 export const EVENTS_LOCAL_STORAGE_KEY = "tennis-table-events";
 export const EVENTS_CACHE_TIMESTAMP_KEY = "tennis-table-events-cache-time";
 
 export function clearEventsLocalStorageCache() {
-  localStorage.removeItem(EVENTS_LOCAL_STORAGE_KEY);
-  localStorage.removeItem(EVENTS_CACHE_TIMESTAMP_KEY);
+  localStorage.removeItem(storageKey(EVENTS_LOCAL_STORAGE_KEY));
+  localStorage.removeItem(storageKey(EVENTS_CACHE_TIMESTAMP_KEY));
 }
 
 export function useEventDb() {
   return useQuery<EventType[]>({
     queryKey: ["event-db"],
     queryFn: async () => {
-      const LOCAL_STORAGE_KEY = EVENTS_LOCAL_STORAGE_KEY;
-      const CACHE_TIMESTAMP_KEY = EVENTS_CACHE_TIMESTAMP_KEY;
+      const LOCAL_STORAGE_KEY = storageKey(EVENTS_LOCAL_STORAGE_KEY);
+      const CACHE_TIMESTAMP_KEY = storageKey(EVENTS_CACHE_TIMESTAMP_KEY);
       const TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
       // Explicit UTC offset so the cutoff resolves to the same instant in every client timezone
       const FORCE_INVALIDATE_BEFORE = new Date("2026-02-23T00:00:00Z").getTime();
@@ -60,7 +61,7 @@ export function useEventDb() {
       }
 
       const lastEventTime = storedEvents.length > 0 ? storedEvents[storedEvents.length - 1].time : 0;
-      const url = new URL(`${process.env.REACT_APP_API_BASE_URL}/events`);
+      const url = new URL(apiUrl("/events"));
       url.searchParams.append("after", lastEventTime.toString());
 
       const newEvents = await httpClient(url, {

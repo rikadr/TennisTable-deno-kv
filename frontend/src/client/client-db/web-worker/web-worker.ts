@@ -15,8 +15,10 @@ import { TournamentPredictionResult } from "../tournaments/prediction";
 import { TournamentStagePredictionResult } from "../tournaments/stage-prediction";
 import { WhrConfig, WhrResult } from "../whr";
 import { WrappedHallOfFame } from "../wrapped";
+import { setTenant, TenantConfig } from "../../tenant/tenant";
 
 export type WorkerMessage =
+  | { type: "set-tenant"; data: { tenant: TenantConfig | undefined } }
   | {
       type: "start-expected-leaderboard";
       data: {
@@ -80,6 +82,9 @@ scope.addEventListener("message", (event) => {
 
 function handleWorkerMessage(message: WorkerMessage) {
   switch (message.type) {
+    case "set-tenant":
+      setTenant(message.data.tenant);
+      break;
     case "start-achievements": {
       const { events, referenceTime } = message.data;
       const snapshot = new TennisTable({ events, referenceTime }).achievements.toSnapshot();

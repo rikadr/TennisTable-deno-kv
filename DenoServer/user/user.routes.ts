@@ -1,14 +1,15 @@
 import { Router } from "oak";
-import { OptioPongContext, authService } from "../auth-service/auth-service.ts";
+import { authService } from "../auth-service/auth-service.ts";
 import { isAuthenticated, requireAuth } from "../auth-service/middleware.ts";
+import type { TenantState } from "../tenant/tenant.ts";
 import { getUser } from "./user.store.ts";
 
-export const registerUserRoutes = (api: Router) => {
+export const registerUserRoutes = (api: Router<TenantState>) => {
   api.post("/user/sign-up", async (context) => {
     const payload = (await context.request.body.json()) as { username: string; password: string };
 
     try {
-      const { token } = await authService.signUp(payload.username, payload.password);
+      const { token } = await authService.signUp(context.state, payload.username, payload.password);
 
       context.response.body = { token };
     } catch (err) {
@@ -17,9 +18,9 @@ export const registerUserRoutes = (api: Router) => {
     }
   });
 
-  api.get("/user/me", isAuthenticated, async (context: OptioPongContext) => {
+  api.get("/user/me", isAuthenticated, async (context) => {
     const user = authService.getUserFromRequest(context);
-    const userData = await getUser(user.username);
+    const userData = await getUser(context.state.db, user.username);
     if (!userData) {
       context.response.status = 404;
       context.response.body = { error: "User not found" };
@@ -31,7 +32,7 @@ export const registerUserRoutes = (api: Router) => {
   });
 
   api.get("/user", isAuthenticated, requireAuth("user", "read"), async (context) => {
-    const users = await authService.getAllUsers();
+    const users = await authService.getAllUsers(context.state.db);
     context.response.body = { users };
   });
 
@@ -39,7 +40,7 @@ export const registerUserRoutes = (api: Router) => {
     const payload = (await context.request.body.json()) as { username: string; password: string };
 
     try {
-      const { token } = await authService.login(payload.username, payload.password);
+      const { token } = await authService.login(context.state, payload.username, payload.password);
 
       context.response.body = { token };
     } catch (err) {
@@ -53,7 +54,7 @@ export const registerUserRoutes = (api: Router) => {
     const username = context.params.username;
     const payload = (await context.request.body.json()) as { role: string };
 
-    const updated = await authService.setRole({ username, role: payload.role });
+    const updated = await authService.setRole(context.state.db, { username, role: payload.role });
 
     context.response.status = 200;
     context.response.body = updated;
@@ -61,7 +62,7 @@ export const registerUserRoutes = (api: Router) => {
 
   api.delete("/user/:username", isAuthenticated, requireAuth("user", "delete"), async (context) => {
     const username = context.params.username;
-    await authService.deleteUser(username);
+    await authService.deleteUser(context.state.db, username);
     context.response.status = 204;
   });
 };

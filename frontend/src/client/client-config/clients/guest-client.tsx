@@ -1,7 +1,6 @@
 import { ClientConfig, Theme } from "../get-client-config";
 
 export class GuestClient implements ClientConfig {
-  id = process.env.REACT_APP_CLIENT;
   name = "Guest";
   theme = Theme.DEFAULT;
   logo = (

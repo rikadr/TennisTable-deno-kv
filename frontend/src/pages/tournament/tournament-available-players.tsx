@@ -6,25 +6,26 @@ import { Tournament } from "../../client/client-db/tournaments/tournament";
 import { Link } from "react-router-dom";
 import { tournamentGameLink } from "./tournament-game-location";
 import { tournamentNudgeMessage } from "./tournament-nudge-message";
+import { storageKey, tenantBasePath } from "../../client/tenant/tenant";
 
 const COPIED_ALL = "all";
 
 export const TournamentAvailablePlayers = ({ tournament }: { tournament: Tournament }) => {
   const context = useEventDbContext();
 
-  const storageKey = `tournament-available-${tournament.id}`;
+  const availableKey = storageKey(`tournament-available-${tournament.id}`);
 
   const [copied, setCopied] = useState<string>();
 
   const [checkedPlayers, setCheckedPlayers] = useState<Set<string>>(() => {
     try {
-      const raw = localStorage.getItem(storageKey);
+      const raw = localStorage.getItem(availableKey);
       if (!raw) return new Set();
       const parsed: { players: string[]; storedAt: number } = JSON.parse(raw);
       const midnight = new Date();
       midnight.setHours(0, 0, 0, 0);
       if (parsed.storedAt < midnight.getTime()) {
-        localStorage.removeItem(storageKey);
+        localStorage.removeItem(availableKey);
         return new Set();
       }
       return new Set(parsed.players);
@@ -36,11 +37,11 @@ export const TournamentAvailablePlayers = ({ tournament }: { tournament: Tournam
   useEffect(() => {
     try {
       const data = JSON.stringify({ players: Array.from(checkedPlayers), storedAt: Date.now() });
-      localStorage.setItem(storageKey, data);
+      localStorage.setItem(availableKey, data);
     } catch {
       // ignore storage errors
     }
-  }, [checkedPlayers, storageKey]);
+  }, [checkedPlayers, availableKey]);
 
   const allPendingGames = tournament.findAllPendingGames();
 
@@ -103,7 +104,7 @@ export const TournamentAvailablePlayers = ({ tournament }: { tournament: Tournam
       tournamentName: tournament.name,
       opponents: opponents.map(({ opponentId, link }) => ({
         name: context.playerName(opponentId),
-        url: window.location.origin + link,
+        url: window.location.origin + tenantBasePath() + link,
       })),
     });
 

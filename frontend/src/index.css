@@ -51,15 +51,6 @@
   --color-tertiary-background: 106, 191, 75;
 }
 
-.theme-asplanviak {
-  --color-primary-text: 38, 59, 52;
-  --color-primary-background: 247, 248, 242;
-  --color-secondary-text: 38, 59, 52;
-  --color-secondary-background: 191, 218, 154;
-  --color-tertiary-text: 38, 59, 52;
-  --color-tertiary-background: 238, 200, 118;
-}
-
 .theme-deepinsight {
   --color-primary-text: 255, 255, 255;
   --color-primary-background: 6, 15, 48;

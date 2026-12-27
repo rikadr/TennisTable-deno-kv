@@ -1,7 +1,6 @@
 import { ClientConfig, Theme } from "../get-client-config";
 
 export class DeepinsightClient implements ClientConfig {
-  id = process.env.REACT_APP_CLIENT;
   name = "Deepinsight";
   theme = Theme.CLIENT_DEEPINSIGHT;
   logo = (
