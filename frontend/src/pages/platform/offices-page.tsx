@@ -79,14 +79,7 @@ const OfficeTable: React.FC<{ offices: Office[] }> = ({ offices }) => {
             <td className="py-3 px-4 w-full max-w-0">
               <div className="flex items-center gap-3 min-w-0">
                 <OfficeIcon office={office} />
-                {/* The link is for the keyboard and for a new tab. The row opens the same page. */}
-                <Link
-                  to={`/offices/${office.slug}`}
-                  className="truncate font-semibold"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  {office.name}
-                </Link>
+                <OfficeLink office={office} />
                 {office.status === "suspended" && <SuspendedBadge />}
               </div>
             </td>
@@ -102,7 +95,7 @@ const OfficeTable: React.FC<{ offices: Office[] }> = ({ offices }) => {
             </td>
             <td className={classNames(hugCell, "text-right")}>{office.playerCount}</td>
             <td className={classNames(hugCell, "text-right")}>{office.gameCount}</td>
-            <td className={classNames(hugCell, "pr-4")} onClick={(event) => event.stopPropagation()}>
+            <td className={classNames(hugCell, "pr-4")}>
               {office.status === "active" && <VisitLink office={office} />}
             </td>
           </tr>
@@ -112,38 +105,49 @@ const OfficeTable: React.FC<{ offices: Office[] }> = ({ offices }) => {
   );
 };
 
+/** For the keyboard and for a new tab. A click on the row opens the same page. */
+const OfficeLink: React.FC<{ office: Office }> = ({ office }) => (
+  <Link to={`/offices/${office.slug}`} className="truncate font-semibold" onClick={(event) => event.stopPropagation()}>
+    {office.name}
+  </Link>
+);
+
 /** For short values. The column is as wide as its widest value. */
 const hugCell = "py-3 px-3 w-[1%] whitespace-nowrap text-sm";
 
 /** For a phone, where a table is too wide. */
-const OfficeList: React.FC<{ offices: Office[] }> = ({ offices }) => (
-  <ul className="divide-y divide-primary-text/10">
-    {offices.map((office) => (
-      <li key={office.id} className="relative flex items-center gap-4 p-4 hover:bg-primary-text/5">
-        <OfficeIcon office={office} />
-        <div className="grow min-w-0">
-          <div className="flex items-center gap-2">
-            {/* The link covers the full row. The visit button is above it. */}
-            <Link to={`/offices/${office.slug}`} className="truncate font-semibold after:absolute after:inset-0">
-              {office.name}
-            </Link>
-            {office.status === "suspended" && <SuspendedBadge />}
+const OfficeList: React.FC<{ offices: Office[] }> = ({ offices }) => {
+  const navigate = useNavigate();
+  return (
+    <ul className="divide-y divide-primary-text/10">
+      {offices.map((office) => (
+        <li
+          key={office.id}
+          className="cursor-pointer flex items-center gap-4 p-4 hover:bg-primary-text/5"
+          onClick={() => navigate(`/offices/${office.slug}`)}
+        >
+          <OfficeIcon office={office} />
+          <div className="grow min-w-0">
+            <div className="flex items-center gap-2">
+              <OfficeLink office={office} />
+              {office.status === "suspended" && <SuspendedBadge />}
+            </div>
+            <div className="text-sm opacity-70">
+              <p>
+                <LatestActivity office={office} />
+              </p>
+              <p>
+                Created <PastTime time={Date.parse(office.createdAt)} />
+              </p>
+              <OfficeCounts office={office} />
+            </div>
           </div>
-          <div className="text-sm opacity-70">
-            <p>
-              <LatestActivity office={office} />
-            </p>
-            <p>
-              Created <PastTime time={Date.parse(office.createdAt)} />
-            </p>
-            <OfficeCounts office={office} />
-          </div>
-        </div>
-        {office.status === "active" && <VisitLink office={office} />}
-      </li>
-    ))}
-  </ul>
-);
+          {office.status === "active" && <VisitLink office={office} />}
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 /** The clock of the device that added an event can be fast. A time that is not in the past shows as "in ...". */
 const pastDate = (time: number) => new Date(Math.min(time, Date.now() - 1));
@@ -177,8 +181,12 @@ export const VisitLink: React.FC<{ office: Office }> = ({ office }) => (
   <a
     href={`/${office.slug}`}
     aria-label={`Visit ${office.name}`}
-    className={classNames(secondaryButton, "relative z-10 shrink-0")}
-    onClick={() => platformApi.logOutOfOffice(office.slug)}
+    className={classNames(secondaryButton, "shrink-0")}
+    onClick={(event) => {
+      // In the list, a click on the row opens the page of the office.
+      event.stopPropagation();
+      platformApi.logOutOfOffice(office.slug);
+    }}
     // The browser can also open the link in a new tab, with the middle button or from the menu.
     onAuxClick={() => platformApi.logOutOfOffice(office.slug)}
     onContextMenu={() => platformApi.logOutOfOffice(office.slug)}
