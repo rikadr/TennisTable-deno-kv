@@ -54,6 +54,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
       list(
         "Each office has its own players, games, leaderboard, seasons and tournaments.",
         "You cannot change the address of an office later.",
+        "An admin can change the name, the theme and the game limit in the Settings tab on the admin page.",
         "Anyone who knows the address can see the office and add games.",
       ),
     ],

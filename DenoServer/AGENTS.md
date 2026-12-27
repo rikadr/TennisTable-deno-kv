@@ -42,6 +42,8 @@ The backend is the "Vault". It is a **Thin Server** designed to be simple, fast,
 - `POST /offices` in `tenant/offices.routes.ts` is the public sign-up of a new
   tenant. It has no limit on the number of tenants. A platform admin can suspend
   a tenant.
+- `/t/:slug/settings` lets an admin of the tenant change its name, title, icon,
+  theme and game limit. Only a platform admin can change the status.
 - The slug of a tenant never changes. New frontend paths next to `/:slug` must be
   in `RESERVED_SLUGS` in `tenant/tenant-input.ts`.
 

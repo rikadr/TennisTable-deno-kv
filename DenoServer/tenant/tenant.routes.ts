@@ -1,5 +1,8 @@
 import type { Router } from "oak";
-import type { TenantState } from "./tenant.ts";
+import { isAuthenticated, requireAuth } from "../auth-service/middleware.ts";
+import { storage } from "../db.ts";
+import { answerInputErrors, readBody, readTenantSettings } from "./tenant-input.ts";
+import { forgetTenant, type TenantState } from "./tenant.ts";
 
 export function registerTenantRoutes(api: Router<TenantState>) {
   /**
@@ -36,4 +39,25 @@ export function registerTenantRoutes(api: Router<TenantState>) {
       background_color: "#ffffff",
     });
   });
+
+  /** Not from the cache: after a save, the form must not show old values. */
+  api.get("/settings", isAuthenticated, requireAuth("settings", "read"), async (context) => {
+    const { name, title, favicon, theme, gameLimitForRanked } = await loadTenant(context.state);
+    context.response.body = { name, title, favicon, theme, gameLimitForRanked };
+  });
+
+  /** Needs only the fields that change, so that it does not undo a change of another admin. */
+  api.patch("/settings", isAuthenticated, requireAuth("settings", "update"), answerInputErrors, async (context) => {
+    const tenant = await loadTenant(context.state);
+    const settings = readTenantSettings({ ...tenant, ...(await readBody(context)) }, tenant);
+    await storage.updateTenant(tenant.id, settings);
+    forgetTenant(tenant.slug);
+    context.response.body = settings;
+  });
+}
+
+async function loadTenant({ tenantId }: TenantState) {
+  const tenant = await storage.getTenantById(tenantId);
+  if (!tenant) throw new Error("Tenant not found");
+  return tenant;
 }

@@ -41,11 +41,12 @@ platformApi.post("/tenants", isPlatformAdmin, async (context) => {
   context.response.body = { tenant };
 });
 
-platformApi.put("/tenants/:id", isPlatformAdmin, async (context) => {
+/** Needs only the fields that change, so that it does not undo a change of another admin. */
+platformApi.patch("/tenants/:id", isPlatformAdmin, async (context) => {
   const tenant = await findTenant(context, context.params.id);
   if (!tenant) return;
 
-  const body = await readBody(context);
+  const body = { ...tenant, ...(await readBody(context)) };
   const changes = { ...readTenantFields(body), status: readStatus(body) };
   await storage.updateTenant(tenant.id, changes);
   forgetTenant(tenant.slug);
