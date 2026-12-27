@@ -20,16 +20,36 @@ export const SuspendedBadge: React.FC = () => (
   <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold bg-red-600 text-white">Suspended</span>
 );
 
-export const Section: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({
-  title,
-  description,
-  children,
-}) => (
+type SectionProps = {
+  title: string;
+  description?: string;
+  /** The button of the section, beside its title. */
+  action?: React.ReactNode;
+  children?: React.ReactNode;
+};
+
+export const Section: React.FC<SectionProps> = ({ title, description, action, children }) => (
   <section aria-label={title} className={classNames(panelClass, "m-0 p-4 md:p-6 flex flex-col gap-4")}>
-    <div>
-      <h2 className="text-lg font-bold">{title}</h2>
-      {description && <p className="text-sm opacity-70">{description}</p>}
+    <div className="flex items-start gap-4">
+      <div className="grow min-w-0">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {description && <p className="text-sm opacity-70">{description}</p>}
+      </div>
+      {action}
     </div>
     {children}
   </section>
 );
+
+/** The save button of a form, with a cancel button if the form can close. */
+export const FormButtons: React.FC<{ onCancel?: () => void; children: React.ReactNode }> = ({ onCancel, children }) =>
+  onCancel ? (
+    <div className="flex gap-3">
+      {children}
+      <button type="button" className={secondaryButton} onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  ) : (
+    <>{children}</>
+  );

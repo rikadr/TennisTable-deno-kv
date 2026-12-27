@@ -266,6 +266,20 @@ class SupabaseDatabase implements Database {
     return data?.length ? data[0].time : null;
   }
 
+  async countEvents(type: EventType["type"]): Promise<number> {
+    const { count, error } = await this.client
+      .from("events")
+      .select("time", { count: "exact", head: true })
+      .eq("client_id", this.clientId)
+      .eq("type", type);
+
+    if (error) {
+      throw new Error(`Failed to count events: ${error.message}`);
+    }
+
+    return count ?? 0;
+  }
+
   async deleteAllEvents(): Promise<number> {
     const { data } = await this.client
       .from("events")

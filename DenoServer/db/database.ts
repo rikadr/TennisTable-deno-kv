@@ -87,6 +87,7 @@ export interface Database {
   updateEvent(oldTime: number, newEvent: EventType): Promise<boolean>;
   getEventsAfter(time: number): Promise<EventType[]>;
   getLatestEventTimestamp(): Promise<number | null>;
+  countEvents(type: EventType["type"]): Promise<number>;
   deleteAllEvents(): Promise<number>;
 
   // Users

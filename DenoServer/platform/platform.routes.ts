@@ -2,6 +2,7 @@ import { Context, Router } from "oak";
 import { authService, PLATFORM_ADMIN_USERNAME } from "../auth-service/auth-service.ts";
 import { storage } from "../db.ts";
 import type { Tenant } from "../db/database.ts";
+import { EventTypeEnum } from "../event-store/event-types.ts";
 import { createTenant, setTenantAdmin } from "../tenant/create-tenant.ts";
 import {
   answerInputErrors,
@@ -32,12 +33,19 @@ platformApi.post("/login", async (context) => {
 
 platformApi.get("/tenants", isPlatformAdmin, async (context) => {
   const tenants = await storage.findAllTenants();
-  // One small query for each tenant. The primary key of the events makes each one fast.
-  const latestEventTimes = await Promise.all(tenants.map(({ id }) => storage.forTenant(id).getLatestEventTimestamp()));
-  context.response.body = {
-    tenants: tenants.map((tenant, index) => ({ ...tenant, latestEventTime: latestEventTimes[index] })),
-  };
+  context.response.body = { tenants: await Promise.all(tenants.map(withActivity)) };
 });
+
+/** The counts include deactivated players and deleted games, because their events stay. */
+async function withActivity(tenant: Tenant) {
+  const db = storage.forTenant(tenant.id);
+  const [latestEventTime, playerCount, gameCount] = await Promise.all([
+    db.getLatestEventTimestamp(),
+    db.countEvents(EventTypeEnum.PLAYER_CREATED),
+    db.countEvents(EventTypeEnum.GAME_CREATED),
+  ]);
+  return { ...tenant, latestEventTime, playerCount, gameCount };
+}
 
 platformApi.post("/tenants", isPlatformAdmin, async (context) => {
   const body = await readBody(context);

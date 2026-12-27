@@ -217,6 +217,11 @@ class SqliteDatabase implements Database {
     return row ? row.time : null;
   }
 
+  async countEvents(type: EventType["type"]): Promise<number> {
+    const row = this.db.prepare("SELECT COUNT(*) as cnt FROM events WHERE type = ?").get<{ cnt: number }>(type);
+    return row?.cnt ?? 0;
+  }
+
   async deleteAllEvents(): Promise<number> {
     const count = this.db.prepare("SELECT COUNT(*) as cnt FROM events").get<{ cnt: number }>();
     this.db.exec("DELETE FROM events");

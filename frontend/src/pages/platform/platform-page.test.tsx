@@ -13,6 +13,8 @@ const office = {
   gameLimitForRanked: 5,
   status: "active",
   latestEventTime: Date.now() - 60_000,
+  playerCount: 12,
+  gameCount: 1,
 };
 const answer = (status: number, body: unknown) =>
   Promise.resolve({ status, ok: status < 300, json: () => Promise.resolve(body) } as Response);
@@ -63,7 +65,7 @@ describe("PlatformPage", () => {
     expect(await screen.findByRole("link", { name: "Visit Acme" })).toBeInTheDocument();
   });
 
-  it("shows the last activity, with the latest office first, and only a visit button", async () => {
+  it("shows the last activity, players and games, with the latest office first, and only a visit button", async () => {
     localStorage.setItem("platform_token", "abc");
     const old = { ...office, id: "2", slug: "old", name: "Old", latestEventTime: Date.now() - 3 * 24 * 3600_000 };
     const empty = { ...office, id: "3", slug: "empty", name: "Empty", latestEventTime: null, status: "suspended" };
@@ -72,7 +74,7 @@ describe("PlatformPage", () => {
 
     const rows = await screen.findAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/Acme.*Last activity .*ago/),
+      expect.stringMatching(/Acme.*Last activity .*ago.*12 players · 1 game(?!s)/),
       expect.stringMatching(/Old.*Last activity 3 days ago/),
       expect.stringMatching(/Empty.*Suspended.*No activity yet/),
     ]);
@@ -121,7 +123,35 @@ describe("PlatformPage", () => {
     const link = await screen.findByRole("link", { name: "Acme" });
     fetchMock.mockReturnValue(answer(200, { tenants: [{ ...office, name: "New name" }] }));
     fireEvent.click(link);
-    expect(await screen.findByLabelText("Name")).toHaveValue("New name");
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+    await screen.findByRole("heading", { name: "New name" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("New name");
+  });
+
+  it("shows the settings as text, and a form only after a click on a button", async () => {
+    localStorage.setItem("platform_token", "abc");
+    window.history.replaceState(null, "", "/platform/offices/acme");
+    fetchMock.mockReturnValue(answer(200, { tenants: [office] }));
+    render(<PlatformPage />);
+    await screen.findByRole("heading", { name: "Acme" });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Not saved" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not saved")).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.every(([, { method }]) => method === "GET")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Acme");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Acme AS" } });
+    fetchMock.mockReturnValue(answer(200, { tenants: [{ ...office, name: "Acme AS" }] }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Acme AS" })).toBeInTheDocument();
   });
 
   it.each([true, false])("opens a new office, unless the admin left the page (stays: %s)", async (stays) => {

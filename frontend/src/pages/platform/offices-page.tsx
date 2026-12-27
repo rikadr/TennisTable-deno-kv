@@ -46,9 +46,15 @@ const OfficeRow: React.FC<{ office: Office }> = ({ office }) => (
         </Link>
         {office.status === "suspended" && <SuspendedBadge />}
       </div>
-      <p className="text-sm opacity-70">
-        <LatestActivity office={office} />
-      </p>
+      <div className="text-sm opacity-70 sm:flex sm:gap-1">
+        <p>
+          <LatestActivity office={office} />
+        </p>
+        <span aria-hidden="true" className="hidden sm:inline">
+          ·
+        </span>
+        <OfficeCounts office={office} />
+      </div>
     </div>
     {office.status === "active" && <VisitLink office={office} />}
   </li>
@@ -63,6 +69,14 @@ export const LatestActivity: React.FC<{ office: Office }> = ({ office }) =>
   ) : (
     <>No activity yet</>
   );
+
+export const OfficeCounts: React.FC<{ office: Office }> = ({ office }) => (
+  <p>
+    {countText(office.playerCount, "player")} · {countText(office.gameCount, "game")}
+  </p>
+);
+
+const countText = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** Opens the office as a normal visitor, also after "Open as admin" in this browser. */
 export const VisitLink: React.FC<{ office: Office }> = ({ office }) => (

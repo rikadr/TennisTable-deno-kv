@@ -55,19 +55,30 @@ Deno.test({
       );
     });
 
-    await t.step("gives the time of the latest event of each office", async () => {
-      const getTimes = async () => {
+    await t.step("gives the latest event time, players and games of each office", async () => {
+      const getActivity = async () => {
         const { tenants } = (await request("GET", "/platform/tenants", { token })).body;
-        // deno-lint-ignore no-explicit-any
-        return Object.fromEntries(tenants.map((tenant: any) => [tenant.slug, tenant.latestEventTime]));
+        return Object.fromEntries(
+          // deno-lint-ignore no-explicit-any
+          tenants.map((tenant: any) => [tenant.slug, [tenant.latestEventTime, tenant.playerCount, tenant.gameCount]]),
+        );
       };
-      assertEquals(await getTimes(), { acme: null, guest: null, local: null });
+      const none = [null, 0, 0];
+      assertEquals(await getActivity(), { acme: none, guest: none, local: none });
 
-      const event = { stream: "s", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } } as const;
-      await storage.forTenant(id).storeEvent({ ...event, time: 2000 });
-      await storage.forTenant(id).storeEvent({ ...event, time: 1000 });
-      assertEquals(await getTimes(), { acme: 2000, guest: null, local: null });
-      await storage.forTenant(id).deleteAllEvents();
+      const db = storage.forTenant(id);
+      const player = { stream: "s", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } } as const;
+      const game = {
+        stream: "g",
+        type: EventTypeEnum.GAME_CREATED,
+        data: { playedAt: 1, winner: "a", loser: "b" },
+      } as const;
+      await db.storeEvent({ ...game, time: 3000 });
+      await db.storeEvent({ ...player, time: 2000 });
+      await db.storeEvent({ ...player, time: 1000 });
+      await db.storeEvent({ stream: "s", type: EventTypeEnum.PLAYER_DEACTIVATED, data: null, time: 2500 });
+      assertEquals(await getActivity(), { acme: [3000, 2, 1], guest: none, local: none });
+      await db.deleteAllEvents();
     });
 
     await t.step("the token of an office admin has no access", async () => {
