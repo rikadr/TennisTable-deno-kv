@@ -71,7 +71,7 @@ import { tenantBasePath } from "./client/tenant/tenant";
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   if (!session.isAuthenticated) {
     session.token = undefined;
-    return <Navigate to="/log-in" />;
+    return <Navigate to="/log-in" replace />;
   }
 
   return children;
@@ -104,9 +104,9 @@ function App() {
                       <Routes>
                         <Route path="/live-game/overlay" element={<LiveGameOverlay />} />
                         <Route path="/" element={<NavMenu />}>
-                          <Route index element={<Navigate to="/dashboard" />} />
-                          <Route path="/tennis-table" element={<Navigate to="/dashboard" />} />
-                          <Route path="/leader-board" element={<Navigate to="/dashboard" />} />
+                          <Route index element={<Navigate to="/dashboard" replace />} />
+                          <Route path="/tennis-table" element={<Navigate to="/dashboard" replace />} />
+                          <Route path="/leader-board" element={<Navigate to="/dashboard" replace />} />
                           <Route path="/dashboard" element={<DashboardPage />} />
                           <Route path="/player/:name" element={<PlayerPage />} />
                           <Route path="/player/:name/wrapped" element={<WrappedPage />} />
