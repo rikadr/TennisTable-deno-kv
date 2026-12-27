@@ -2,6 +2,7 @@ import { useLocalStorage } from "usehooks-ts";
 import { getClientConfig, Theme } from "../client/client-config/get-client-config";
 import { OVERRIDE_THEME_KEY } from "../wrappers/theme-provider";
 import { useState } from "react";
+import { storageKey } from "../client/tenant/tenant";
 
 const NO_OVERRIDE = "No override";
 const LOCAL_STORAGE_KEY = "tennis-table-events";
@@ -9,7 +10,7 @@ const LOCAL_STORAGE_KEY = "tennis-table-events";
 export const SettingsPage: React.FC = () => {
   const { theme } = getClientConfig();
 
-  const [overrideTheme, setOverrideTheme] = useLocalStorage(OVERRIDE_THEME_KEY, "");
+  const [overrideTheme, setOverrideTheme] = useLocalStorage(storageKey(OVERRIDE_THEME_KEY), "");
   const [cacheCleared, setCacheCleared] = useState(false);
 
   let themeToUse: string = theme;
@@ -18,7 +19,7 @@ export const SettingsPage: React.FC = () => {
   }
 
   const handleClearCache = () => {
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
+    localStorage.removeItem(storageKey(LOCAL_STORAGE_KEY));
     setCacheCleared(true);
     // Reload the page to refetch all events
     setTimeout(() => {
@@ -28,7 +29,7 @@ export const SettingsPage: React.FC = () => {
 
   const getCacheInfo = () => {
     try {
-      const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+      const cached = localStorage.getItem(storageKey(LOCAL_STORAGE_KEY));
       if (!cached) return { count: 0, size: "0" };
       const events = JSON.parse(cached);
       const sizeInKB = (cached.length / 1024 / 8).toFixed(2);

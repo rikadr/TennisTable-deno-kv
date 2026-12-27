@@ -6,9 +6,11 @@ import easterBunny from "../../img/easter/easter-bunny-realistic.png";
 import { useLocalStorage } from "../../hooks/use-local-storage";
 import { useMediaQuery } from "../../hooks/use-media-query";
 import { useLiveGameQuery } from "../live-game/use-live-game";
+import { FirstStepsCard } from "./first-steps-card";
 import { LiveGameCard } from "./live-game-card";
 import { LiveDrawBanners } from "./live-draw-banner";
 import { WrappedBanner } from "./wrapped-banner";
+import { SeasonWinnerBanner } from "./season-winner-banner";
 import { RecentHallOfFame } from "./recent-hall-of-fame";
 import { TournamentHighlightsAndPendingGames } from "./tournament-pending-games";
 import { LeaderboardCard } from "./leaderboard-card";
@@ -74,9 +76,11 @@ export const DashboardPage: React.FC = () => {
         // and a column of only these cards must stay empty for `empty:hidden`
         return (
           <React.Fragment key={widget}>
+            <FirstStepsCard />
             <LiveGameCard liveGameQuery={liveGameQuery} />
             <LiveDrawBanners />
             <WrappedBanner />
+            <SeasonWinnerBanner />
             <RecentHallOfFame />
             <TournamentHighlightsAndPendingGames />
           </React.Fragment>

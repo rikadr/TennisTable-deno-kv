@@ -66,6 +66,7 @@ import { NotFoundPage } from "./pages/not-found-page";
 import { NewVersionChecker } from "./wrappers/new-version-checker";
 import { ToastProvider } from "./wrappers/toast-provider";
 import { WaitForAchievements } from "./common/wait-for-achievements";
+import { tenantBasePath } from "./client/tenant/tenant";
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   if (!session.isAuthenticated) {
@@ -99,7 +100,7 @@ function App() {
                 <NewVersionChecker />
                 <EventDbWrapper>
                   <WebSocketRefetcher>
-                    <BrowserRouter>
+                    <BrowserRouter basename={tenantBasePath() || "/"}>
                       <Routes>
                         <Route path="/live-game/overlay" element={<LiveGameOverlay />} />
                         <Route path="/" element={<NavMenu />}>

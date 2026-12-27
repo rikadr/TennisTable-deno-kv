@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ONE_MINUTE, ONE_SECOND } from "../common/time-in-ms";
 import { reloadPage } from "../common/reload-page";
+import { tenantBasePath } from "../client/tenant/tenant";
 
 /**
  * Detects when a new frontend deployment has happened and refreshes the page.
@@ -29,7 +30,8 @@ const MIN_TIME_BETWEEN_CHECKS_MS = ONE_MINUTE;
 const UNATTENDED_PATHS = ["/live-game/overlay"];
 
 function isUnattendedPage(): boolean {
-  return UNATTENDED_PATHS.some((path) => window.location.pathname.startsWith(path));
+  const pathname = window.location.pathname.toLowerCase();
+  return UNATTENDED_PATHS.some((path) => pathname.startsWith(tenantBasePath() + path));
 }
 
 const MAIN_BUNDLE_PATTERN = /static\/js\/main\.[^"'\s]+\.js/;

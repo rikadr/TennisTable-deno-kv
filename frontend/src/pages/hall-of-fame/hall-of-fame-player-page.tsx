@@ -262,8 +262,13 @@ export const HallOfFamePlayerPage: React.FC = () => {
   const navigate = useNavigate();
   const context = useEventDbContext();
   const [storedViewMode, setStoredViewMode] = useLocalStorage(VIEW_MODE_STORAGE_KEY, "total");
-  const viewMode: ViewMode =
-    storedViewMode === "compared" ? "compared" : storedViewMode === "overTime" ? "overTime" : "total";
+  // "overTime" is slow to compute, so it is not stored and every page load starts on a fast view.
+  const [showOverTime, setShowOverTime] = React.useState(false);
+  const viewMode: ViewMode = showOverTime ? "overTime" : storedViewMode === "compared" ? "compared" : "total";
+  const setViewMode = (mode: ViewMode) => {
+    setShowOverTime(mode === "overTime");
+    if (mode !== "overTime") setStoredViewMode(mode);
+  };
 
   if (!playerId) {
     return <div className="text-primary-text text-center p-8">Player not found</div>;
@@ -370,7 +375,7 @@ export const HallOfFamePlayerPage: React.FC = () => {
                   type="button"
                   role="tab"
                   aria-selected={isActiveOption}
-                  onClick={() => setStoredViewMode(option.value)}
+                  onClick={() => setViewMode(option.value)}
                   className={classNames(
                     "px-3 py-1 rounded-full text-xs font-medium transition-colors",
                     isActiveOption

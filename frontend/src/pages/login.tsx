@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../services/auth/auth";
 
 export const LoginPage: React.FC = () => {
@@ -39,6 +39,8 @@ export const LoginPage: React.FC = () => {
           <label htmlFor="username">Username</label>
           <input
             type="text"
+            autoComplete="username"
+            autoCapitalize="none"
             className="rounded-md ring-1 ring-gray-300 shadow bg-gray-200 text-gray-800 ml-2 p-1"
             id="username"
           />
@@ -59,12 +61,12 @@ export const LoginPage: React.FC = () => {
           <button type="submit" className="p-2 w-full bg-blue-300 text-black rounded-md hover:bg-blue-500">
             Login
           </button>
-          <a
-            href="/sign-up"
+          <Link
+            to="/sign-up"
             className="text-center p-2 w-full text-gray-800 ring-1 ring-gray-300 rounded-md hover:bg-gray-300"
           >
             or sign up
-          </a>
+          </Link>
         </div>
       </form>
     </div>

@@ -105,7 +105,10 @@
       "integrity": "0dfb5f7c7723c18cec118e080fec76ce15b4c31154b15ad2bd74822603ef75b3"
     },
     "@std/assert@1.0.19": {
-      "integrity": "eaada96ee120cb980bc47e040f82814d786fe8162ecc53c91d8df60b8755991e"
+      "integrity": "eaada96ee120cb980bc47e040f82814d786fe8162ecc53c91d8df60b8755991e",
+      "dependencies": [
+        "jsr:@std/internal@^1.0.12"
+      ]
     },
     "@std/bytes@0.223.0": {
       "integrity": "84b75052cd8680942c397c2631318772b295019098f40aac5c36cead4cba51a8"
@@ -449,6 +452,7 @@
     "dependencies": [
       "jsr:@db/sqlite@0.12",
       "jsr:@oak/oak@^17.2.0",
+      "jsr:@std/assert@1",
       "npm:@supabase/supabase-js@2",
       "npm:jose@^5.10.0"
     ]

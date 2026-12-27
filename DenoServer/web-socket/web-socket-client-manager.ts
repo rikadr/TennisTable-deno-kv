@@ -1,5 +1,6 @@
-import { RouterContext } from "oak";
-import { getLatestEventTimestamp } from "../event-store/event-store.ts";
+import { Context } from "oak";
+import { dbFor } from "../db.ts";
+import type { TenantState } from "../tenant/tenant.ts";
 
 /**
  * Defined messages that can be broadcast to connected clients
@@ -19,9 +20,15 @@ enum WS_MESSAGE {
  */
 const FANOUT_CHANNEL_NAME = "ws-updates-fanout";
 
-export class WebSocketClientManager {
+type TenantMessage = { tenantId: string; message: string };
+
+function isTenantMessage(data: unknown): data is TenantMessage {
+  return typeof data === "object" && data !== null && "tenantId" in data && "message" in data;
+}
+
+class WebSocketClientManager {
   private readonly instanciatedAt = Date.now();
-  private clients: Map<string, { client: WebSocket; createdAt: number }>;
+  private clients: Map<string, { client: WebSocket; tenantId: string; createdAt: number }>;
   /**
    * The web socket clients live in the memory of one server instance, but the
    * deployment runs several instances. A write can land on an instance that
@@ -50,7 +57,7 @@ export class WebSocketClientManager {
       // A message from another instance goes to this instance's clients only.
       // Sending it back to the channel would loop between the instances.
       channel.onmessage = (event: MessageEvent<unknown>) => {
-        if (typeof event.data === "string") {
+        if (isTenantMessage(event.data)) {
           this.sendToLocalClients(event.data);
         }
       };
@@ -61,9 +68,9 @@ export class WebSocketClientManager {
     }
   }
 
-  private addClient(client: WebSocket): string {
+  private addClient(client: WebSocket, tenantId: string): string {
     const connectionId = Math.random().toString(36).substring(2);
-    this.clients.set(connectionId, { client, createdAt: Date.now() });
+    this.clients.set(connectionId, { client, tenantId, createdAt: Date.now() });
     return connectionId;
   }
 
@@ -79,7 +86,7 @@ export class WebSocketClientManager {
     return this.clients.has(connectionId);
   }
 
-  private handleMessage(message: unknown, client: WebSocket) {
+  private handleMessage(message: unknown, client: WebSocket, tenantId: string) {
     if (typeof message !== "string") {
       return;
     }
@@ -95,7 +102,7 @@ export class WebSocketClientManager {
     }
 
     if (message.startsWith(WS_MESSAGE.LATEST_EVENT)) {
-      this.sendLatestEvent(client);
+      this.sendLatestEvent(client, tenantId);
     }
   }
 
@@ -116,14 +123,14 @@ export class WebSocketClientManager {
     const client = this.clients.get(connectionId);
     if (!client) return;
 
-    this.sendLatestEvent(client.client);
+    this.sendLatestEvent(client.client, client.tenantId);
   }
 
-  private async sendLatestEvent(client: WebSocket) {
+  private async sendLatestEvent(client: WebSocket, tenantId: string) {
     // A database read can fail. It runs outside of a request, so a rejection
     // here is unhandled and stops the process with all of its web sockets.
     try {
-      const lastEvent = await getLatestEventTimestamp();
+      const lastEvent = await dbFor(tenantId).getLatestEventTimestamp();
       if (!lastEvent) return;
 
       if (client.readyState === WebSocket.OPEN) {
@@ -135,20 +142,20 @@ export class WebSocketClientManager {
   }
 
   /**
-   * Send message to all open web sockets of this server instance
+   * Send message to the open web sockets of the tenant on this server instance
    */
-  private sendToLocalClients(message: string) {
+  private sendToLocalClients({ tenantId, message }: TenantMessage) {
     for (const [_id, client] of this.clients) {
-      if (client.client.readyState === WebSocket.OPEN) {
+      if (client.tenantId === tenantId && client.client.readyState === WebSocket.OPEN) {
         client.client.send(message);
       }
     }
   }
 
   /**
-   * Send message to all open web sockets of all server instances
+   * Send message to the open web sockets of the tenant on all server instances
    */
-  private broadcastMessage(message: string) {
+  private broadcastMessage(message: TenantMessage) {
     this.sendToLocalClients(message);
 
     try {
@@ -164,22 +171,23 @@ export class WebSocketClientManager {
    * @param context
    * @returns Web socket
    */
-  startWebSocketConnection(context: RouterContext<string>) {
+  startWebSocketConnection(context: Context<TenantState>) {
     if (!context.isUpgradable) {
       context.throw(400, "Request can not be upgraded to a web socket");
     }
+    const { tenantId } = context.state;
     const socket = context.upgrade();
     let connectionId = "";
 
     socket.onopen = () => {
-      const id = this.addClient(socket);
+      const id = this.addClient(socket, tenantId);
       connectionId = id;
       this.sendConnectionId(id);
       this.sendLatestEventFromConnectionId(id);
     };
 
     socket.onmessage = ({ data: message }) => {
-      this.handleMessage(message, socket);
+      this.handleMessage(message, socket, tenantId);
     };
 
     socket.onclose = () => {
@@ -195,41 +203,41 @@ export class WebSocketClientManager {
   }
 
   /**
-   * Broadcast all connected clients a request to check if they need to reload their data.
+   * Broadcast to all connected clients of the tenant a request to check if they need to reload their data.
    * Used for when new events are added.
    */
-  async broadcastLatestEvent() {
+  async broadcastLatestEvent(tenantId: string) {
     // Callers do not await this, so a rejection would be unhandled.
     try {
-      const lastEvent = await getLatestEventTimestamp();
+      const lastEvent = await dbFor(tenantId).getLatestEventTimestamp();
       if (!lastEvent) return;
-      this.broadcastMessage(WS_MESSAGE.LATEST_EVENT + ":" + lastEvent);
+      this.broadcastMessage({ tenantId, message: WS_MESSAGE.LATEST_EVENT + ":" + lastEvent });
     } catch (error) {
       console.error("Failed to broadcast the latest event:", error);
     }
   }
 
   /**
-   * Tell all clients to clear their local storage event cache and refetch the
+   * Tell all clients of the tenant to clear their local storage event cache and refetch the
    * full event history. Only for event manipulation (edit/delete), where
    * already-cached events have changed... dont use this if you can avoid it
    */
-  broadcastClearCache() {
-    this.broadcastMessage(WS_MESSAGE.CLEAR_CACHE);
+  broadcastClearCache(tenantId: string) {
+    this.broadcastMessage({ tenantId, message: WS_MESSAGE.CLEAR_CACHE });
   }
 
   /**
-   * Notify all clients that the live game state has changed.
+   * Notify all clients of the tenant that the live game state has changed.
    * Clients should refetch `/live-game` to get the new state.
    */
-  broadcastLiveGame() {
-    this.broadcastMessage(WS_MESSAGE.LIVE_GAME);
+  broadcastLiveGame(tenantId: string) {
+    this.broadcastMessage({ tenantId, message: WS_MESSAGE.LIVE_GAME });
   }
 
   /**
-   * List all clients and their current state
+   * List all clients of the tenant and their current state
    */
-  listAllClients(): {
+  listAllClients(tenantId: string): {
     instanciatedAt: string;
     crossInstanceFanout: boolean;
     clients: { id: string; createdAt: number }[];
@@ -239,10 +247,11 @@ export class WebSocketClientManager {
       // The list covers one server instance. A deployment runs several, so two
       // calls can report different instances and different client lists.
       crossInstanceFanout: this.fanout !== undefined,
-      clients: Array.from(this.clients.keys()).map((id) => ({
-        id,
-        createdAt: this.clients.get(id)!.createdAt,
-      })),
+      clients: Array.from(this.clients)
+        .filter(([, client]) => client.tenantId === tenantId)
+        .map(([id, client]) => ({ id, createdAt: client.createdAt })),
     };
   }
 }
+
+export const webSocketClientManager = new WebSocketClientManager();

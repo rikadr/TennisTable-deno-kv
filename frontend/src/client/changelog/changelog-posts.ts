@@ -44,7 +44,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
   {
     slug: "ranking-rules-and-start-elo",
     title: "Ranking rules and a start Elo from the expected score",
-    date: "2026-12-08",
+    date: "2026-12-27",
     tags: ["feature-update", "technical"],
     summary:
       "A new player becomes ranked when the player meets the ranking rules. The player then starts at the expected score, not at 1000.",
@@ -68,6 +68,46 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
       ),
       text(
         "The scores, the ranks and the score history change for all players, also back in time. Before, every player started at 1000. A new player who was weaker or stronger than 1000 moved points to or from the ranked players for many games. The new scores are more correct.",
+      ),
+    ],
+  },
+  {
+    slug: "create-your-own-office",
+    title: "Create a new office on the start page",
+    date: "2026-12-26",
+    tags: ["new-feature"],
+    summary: "Anyone can now create an office for a new group of players. The office works immediately.",
+    body: [
+      text(
+        'Open `officepong.vercel.app` and select "Create a new office". Write the name of the office, and a username and a password for the first admin.',
+      ),
+      list(
+        "Each office has its own players, games, leaderboard, seasons and tournaments.",
+        "You cannot change the address of an office later.",
+        "An admin can change the name, the theme and the game limit in the Settings tab on the admin page.",
+        "Anyone who knows the address can see the office and add games.",
+      ),
+    ],
+  },
+  {
+    slug: "one-site-for-all-offices",
+    title: "One site for all offices, at a new address",
+    date: "2026-12-26",
+    tags: ["technical"],
+    summary:
+      "The app has a new address: `officepong.vercel.app`. All offices use the same site, and each office has its own path.",
+    body: [
+      text(
+        "The first part of the path is the office, for example `officepong.vercel.app/optio`. The old addresses and the links to them send you to the new address.",
+      ),
+      list(
+        "Log in again if you have a user.",
+        "Select your theme again on the settings page if you changed it.",
+        "If you installed the app on your phone, install it again from the new address.",
+        "Each office is its own app on your phone. Open the office before you add it to the home screen.",
+      ),
+      text(
+        "Before this change, each office had its own site and its own server. Now one site and one server serve all offices. The server finds the office in each request, and reads only the data of that office. A new office does not need a new deployment.",
       ),
     ],
   },
@@ -530,7 +570,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
         "Very wide screens show 4 columns. Live games and tournaments get a column only when they have content.",
       ),
       text(
-        "The top 3 players stand on a podium with their score. The table below lists all ranks, also the top 3. It shows the interval, and the win-loss ratio on the overall leaderboard. The Overall and Season buttons are on the leaderboard card.",
+        "The top 3 players stand on a podium with their score. The table below lists all ranks, also the top 3. It shows the gap in score to the player above, and the win-loss ratio on the overall leaderboard. The Overall and Season buttons are on the leaderboard card.",
       ),
       text(
         "The buttons also select the data of the recent games, the leaderboard changes and the unranked players. The dashboard shows all the information of the old leaderboard page.",
@@ -1230,7 +1270,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
         "On the overall leaderboard, a second toggle changes the data source between the actual leaderboard and the expected leaderboard at each of the two times.",
       ),
       text(
-        "On the Hall of Fame score, a Breakdown toggle changes the rows of the table. All shows one row per player. Player shows one row per category of the score, for the player that you select. The All players option sums each category over all players. The rank then shows which category gives the most points.",
+        "On the Hall of Fame score, a Breakdown toggle changes the rows of the table. All shows one row per player. Player shows one row per category of the score, for the player that you select. The All players option sums each category over all players. The rank then shows which category gives the most points. A click on a player in the All table shows the Player breakdown for that player.",
       ),
       text(
         "The Games tab and the Achievements tab list the games played and the achievements earned in the period. An achievement opens the Achievements tab of the player page, at that achievement. The season leaderboard needs a period within 1 season.",
@@ -1864,6 +1904,7 @@ export const CHANGELOG_POSTS: ChangelogPost[] = [
       text(
         "A season runs on a schedule. Each season has its own leaderboard, podium, graph and player pages, and there is an achievement for a season win. If 2 players have equal points, the player with more games wins.",
       ),
+      text("When a season ends, the dashboard shows the winner for 1 week."),
       text(
         "An all-time rating becomes stable at the top. A player who joined last month cannot pass a player with 600 games. A season is short enough to enter and to win.",
       ),

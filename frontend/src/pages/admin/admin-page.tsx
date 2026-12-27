@@ -23,6 +23,7 @@ import { GamesPerTimeChart } from "./hour-of-the-day";
 import { LocalAdminControls } from "./local-admin-controls";
 import { Events } from "./events";
 import { classNames } from "../../common/class-names";
+import { OfficeSettings } from "./office-settings";
 import { PlayersTab } from "./players";
 import { AdminGamesTab } from "./games";
 import { PlayerDiversityChart } from "./player-diversity-chart";
@@ -31,13 +32,14 @@ import { HallOfFameCategoryBalance } from "./hall-of-fame-category-balance";
 import { WaitForAchievements } from "../../common/wait-for-achievements";
 import { RankingTab } from "./ranking";
 
-type TabType = "stats" | "games" | "players" | "users" | "ranking" | "events" | "local";
+type TabType = "stats" | "games" | "players" | "users" | "ranking" | "settings" | "events" | "local";
 const tabs: { id: TabType; label: string }[] = [
   { id: "stats", label: "Stats" },
   { id: "games", label: "Games" },
   { id: "players", label: "Players" },
   { id: "users", label: "Users" },
   { id: "ranking", label: "Ranking" },
+  { id: "settings", label: "Settings" },
   { id: "events", label: "Events" },
   { id: "local", label: "Local" },
 ];
@@ -221,6 +223,8 @@ export const AdminPage: React.FC = () => {
       {activeTab === "users" && <Users />}
 
       {activeTab === "ranking" && <RankingTab />}
+
+      {activeTab === "settings" && <OfficeSettings />}
 
       {activeTab === "events" && <Events />}
 
