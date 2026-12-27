@@ -17,9 +17,13 @@ export class PlayerOponentDistribution {
     const playerDiffs: number[] = [];
     const allDiffs: number[] = [];
 
-    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, (map, game) => {
-      const winnerElo = map.get(game.winner)!.elo;
-      const loserElo = map.get(game.loser)!.elo;
+    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, this.parent.ranking.starts, (map, game) => {
+      const winner = map.get(game.winner)!;
+      const loser = map.get(game.loser)!;
+      // An unranked player has no Elo, so only games between ranked players count
+      if (!winner.ranked || !loser.ranked) return;
+      const winnerElo = winner.elo;
+      const loserElo = loser.elo;
       allDiffs.push(winnerElo - loserElo);
       allDiffs.push(loserElo - winnerElo);
       if (game.winner === playerId) {

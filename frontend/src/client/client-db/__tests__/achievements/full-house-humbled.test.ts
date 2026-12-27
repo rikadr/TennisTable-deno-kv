@@ -1,12 +1,12 @@
+import { rankAtGameCount, rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
 // Full House: beat every currently ranked player at least once.
 // Humbled: lose to every currently ranked player at least once.
-// The target cohort is the CURRENT leaderboard (ranked players now, i.e.
-// active players with enough games), and each requires ≥5 ranked players to
-// be earnable — matching the cohort gate used by the rank achievements.
-// Default GuestClient has gameLimitForRanked = 5.
+// The target cohort is the CURRENT leaderboard (active players with a
+// PLAYER_RANKED event), and each requires ≥5 ranked players to be
+// earnable — the same cohort gate as the rank achievements.
 
 describe("Full House & Humbled Achievements", () => {
   const createPlayer = (id: string, time: number): EventType => ({
@@ -30,8 +30,7 @@ describe("Full House & Humbled Achievements", () => {
     data: null,
   });
 
-  // 5-player double round-robin (20 games). Every player ends with 8 games
-  // (all ranked). Standings: A(rank1) B C D E(rank5).
+  // 5-player double round-robin (20 games). Every player ends with 8 games. Standings: A(rank1) B C D E(rank5).
   const fivePlayerSetup = (): EventType[] => {
     const events: EventType[] = [
       createPlayer("a", 1),
@@ -65,7 +64,7 @@ describe("Full House & Humbled Achievements", () => {
     // In the double round-robin, A beats B, C, D and E at least once — A has
     // beaten all 4 other ranked players, so Full House fires for A.
     const events = fivePlayerSetup();
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const fullHouse = tt.achievements.getAchievements("a").filter((x) => x.type === "full-house");
@@ -75,7 +74,7 @@ describe("Full House & Humbled Achievements", () => {
   it("awards Humbled when a player has lost to every currently ranked player", () => {
     // E loses to A, B, C and D at least once — Humbled fires for E.
     const events = fivePlayerSetup();
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const humbled = tt.achievements.getAchievements("e").filter((x) => x.type === "humbled");
@@ -85,7 +84,7 @@ describe("Full House & Humbled Achievements", () => {
   it("does NOT award Full House to a player who has not beaten all ranked players", () => {
     // E never beats anyone → no Full House for E.
     const events = fivePlayerSetup();
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("e").filter((x) => x.type === "full-house")).toHaveLength(0);
@@ -94,7 +93,7 @@ describe("Full House & Humbled Achievements", () => {
   it("does NOT award Humbled to a player who never lost to all ranked players", () => {
     // A never loses → no Humbled for A.
     const events = fivePlayerSetup();
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "humbled")).toHaveLength(0);
@@ -102,7 +101,7 @@ describe("Full House & Humbled Achievements", () => {
 
   it("awards each at most once", () => {
     const events = fivePlayerSetup();
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "full-house")).toHaveLength(1);
@@ -132,7 +131,7 @@ describe("Full House & Humbled Achievements", () => {
         events.push(game(`g-${round}-${winner}-${loser}`, t++, winner, loser));
       }
     }
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "full-house")).toHaveLength(0);
@@ -140,8 +139,8 @@ describe("Full House & Humbled Achievements", () => {
   });
 
   it("awards Full House the moment a deactivation removes the last unbeaten ranked player", () => {
-    // 6 players. F is made ranked first and beats A (so A never beats F).
-    // A then beats B, C, D, E, and B–E are brought up to ranked. With all 6
+    // 6 players, each ranked at the 5th game. F is ranked first and beats A
+    // (so A never beats F). A then beats B, C, D, E, and B–E play to 5 games. With all 6
     // ranked, A is missing only F, so Full House does NOT fire. When F is
     // deactivated the cohort drops to {A,B,C,D,E} (still 5) and A has beaten
     // all of them — Full House fires, stamped at the deactivation time.
@@ -175,7 +174,7 @@ describe("Full House & Humbled Achievements", () => {
     // Phase 4 — F deactivated. A's last missing target leaves the cohort.
     events.push(deactivate("f", 200));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 5) });
     tt.achievements.calculateAchievements();
 
     const fullHouse = tt.achievements.getAchievements("a").filter((x) => x.type === "full-house");
@@ -187,11 +186,10 @@ describe("Full House & Humbled Achievements", () => {
   });
 
   it("can be earned by an unranked player who beat the whole ranked field", () => {
-    // gameLimitForRanked is raised to 6 so a player can beat all 5 ranked
-    // players (5 games) while still being unranked themselves. A–E become
-    // ranked via the double round-robin (8 games each). Z then beats all of
-    // them across 5 games — Z has only 5 games (< 6) so is NOT ranked, yet
-    // Full House still fires, counting all 5 beaten players.
+    // Each player is ranked at the 6th game, so Z can beat all 5 ranked
+    // players (5 games) and stay unranked. A–E become ranked in the double
+    // round-robin (8 games each). Z then beats all of them in 5 games. Z is
+    // NOT ranked, but Full House fires and counts all 5 beaten players.
     const events = [
       ...fivePlayerSetup(),
       createPlayer("z", 50),
@@ -201,7 +199,7 @@ describe("Full House & Humbled Achievements", () => {
       game("z-d", 2003, "z", "d"),
       game("z-e", 2004, "z", "e"),
     ];
-    const tt = new TennisTable({ events, gameLimitForRankedOverride: 6 });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 6) });
     tt.achievements.calculateAchievements();
 
     // Sanity: Z is not on the leaderboard (only 5 games, needs 6).
@@ -239,7 +237,7 @@ describe("Full House & Humbled Achievements", () => {
         events.push(game(`${id}-${round}`, t++, winner, loser));
       }
     }
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const aProgress = tt.achievements.getPlayerProgression("a");
@@ -277,7 +275,7 @@ describe("Full House & Humbled Achievements", () => {
     }
     events.push(deactivate("e", 5000));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "full-house")).toHaveLength(0);
@@ -285,7 +283,7 @@ describe("Full House & Humbled Achievements", () => {
 
   it("reflects Full House / Humbled progression against the current ranked cohort", () => {
     const events = fivePlayerSetup();
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     // A is ranked, so the target is the 5 ranked players minus A → 4.
@@ -328,7 +326,7 @@ describe("Full House & Humbled Achievements", () => {
         events.push(game(`${id}-${round}`, t++, winner, loser));
       }
     }
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const aProgress = tt.achievements.getPlayerProgression("a");
@@ -341,11 +339,11 @@ describe("Full House & Humbled Achievements", () => {
   });
 
   it("targets the full ranked count for an unranked player (no self subtraction)", () => {
-    // Z plays a single game, so Z is not ranked. The target is the total
+    // Each player is ranked at the 5th game. Z plays a single game, so Z is not ranked. The target is the total
     // number of ranked players (5) with no minus-one, since Z isn't in the
     // ranked cohort. Beating A once puts Z's Full House progress at 1/5.
     const events = [...fivePlayerSetup(), createPlayer("z", 50), game("z-a", 5000, "z", "a")];
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 5) });
     tt.achievements.calculateAchievements();
 
     const zProgress = tt.achievements.getPlayerProgression("z");

@@ -1,3 +1,4 @@
+import { rankAtGameCount, rankFromStart } from "../test-utils/ranking-test-utils";
 import { TennisTable } from "../tennis-table";
 import { EventType, EventTypeEnum } from "../event-store/event-types";
 
@@ -32,6 +33,7 @@ describe("TennisTable Basic sanity tests", () => {
       },
     ];
 
+    events = rankFromStart(events);
     tennisTable = new TennisTable({ events });
   });
 
@@ -118,10 +120,9 @@ describe("TennisTable Basic sanity tests", () => {
     });
 
     it("should rank players based on ELO", () => {
-      // Add more games to make players ranked
-      const manyGamesEvents: EventType[] = [...events];
+      const manyGamesEvents: EventType[] = events.filter((event) => event.type !== EventTypeEnum.PLAYER_RANKED);
 
-      // Add games to reach ranked status (default is 15 games)
+      // The players become ranked at their game 5. The games after it move Elo
       for (let i = 0; i < 15; i++) {
         manyGamesEvents.push({
           time: 4000 + i,
@@ -135,10 +136,11 @@ describe("TennisTable Basic sanity tests", () => {
         });
       }
 
-      const tt = new TennisTable({ events: manyGamesEvents });
+      const tt = new TennisTable({ events: rankAtGameCount(manyGamesEvents, 5) });
       const leaderboard = tt.leaderboard.getLeaderboard();
 
-      expect(leaderboard.rankedPlayers.length).toBeGreaterThan(0);
+      expect(leaderboard.rankedPlayers.map((player) => player.id)).toEqual(["player-1", "player-2"]);
+      expect(leaderboard.rankedPlayers[0].elo).toBeGreaterThan(leaderboard.rankedPlayers[1].elo);
     });
   });
 
@@ -275,15 +277,15 @@ describe("TennisTable Basic sanity tests", () => {
         },
       ];
 
-      const before = new TennisTable({ events: threePlayerEvents });
+      const before = new TennisTable({ events: rankFromStart(threePlayerEvents) });
       const aliceEloBefore = before.leaderboard.getPlayerSummary("player-1").elo;
       const carolEloBefore = before.leaderboard.getPlayerSummary("player-3").elo;
 
       const after = new TennisTable({
-        events: [
+        events: rankFromStart([
           ...threePlayerEvents,
           { time: 3000, stream: "player-2", type: EventTypeEnum.PLAYER_DEACTIVATED, data: null },
-        ],
+        ]),
       });
       const aliceEloAfter = after.leaderboard.getPlayerSummary("player-1").elo;
       const carolEloAfter = after.leaderboard.getPlayerSummary("player-3").elo;
@@ -305,7 +307,7 @@ describe("TennisTable Basic sanity tests", () => {
         { time: 3000, stream: "player-2", type: EventTypeEnum.PLAYER_DEACTIVATED, data: null },
       ];
 
-      const tt = new TennisTable({ events });
+      const tt = new TennisTable({ events: rankFromStart(events) });
       const board = tt.leaderboard.getLeaderboard();
 
       expect(board.rankedPlayers.find((p) => p.id === "player-2")).toBeUndefined();

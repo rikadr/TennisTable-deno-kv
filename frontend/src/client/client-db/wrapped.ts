@@ -1,10 +1,11 @@
 import { Achievement, AchievementType } from "./achievements";
-import { Elo } from "./elo";
+import { Elo, PlayerWithElo } from "./elo";
 import { eventsUpTo } from "./event-store/events-up-to";
 import { HallOfFameFactorKey } from "./hall-of-fame";
 import { PairStats } from "./pair-stats";
 import { PlayerStrengths } from "./player-strengths";
 import { Predictions } from "./predictions";
+import { RankTiebreaks } from "./ranking/rank-order";
 import { TennisTable } from "./tennis-table";
 
 export type WrappedOpponent = { playerId: string; games: number; wins: number; losses: number };
@@ -406,14 +407,18 @@ export class Wrapped {
       .filter((opponent) => opponent.wins > opponent.losses)
       .sort((a, b) => b.wins - a.wins || b.wins / b.games - a.wins / a.games)[0];
 
-    // Rating
-    const gamesBefore = allGames.filter((game) => game.time < start);
-    const startRating = gamesBefore.length > 0 ? gamesBefore[gamesBefore.length - 1].eloAfterGame : Elo.INITIAL_ELO;
-    const history = [startRating, ...games.map((game) => game.eloAfterGame)];
+    // Rating: only the games where the player is ranked have a rating
+    const rankedGames = games.filter((game) => game.ranked);
+    const gamesBefore = allGames.filter((game) => game.time < start && game.ranked);
+    const startRating =
+      gamesBefore.length > 0
+        ? gamesBefore[gamesBefore.length - 1].eloAfterGame
+        : (this.parent.ranking.starts.get(playerId)?.startElo ?? Elo.INITIAL_ELO);
+    const history = [startRating, ...rankedGames.map((game) => game.eloAfterGame)];
     const endRating = history[history.length - 1];
     let peak = startRating;
-    let peakAt = games[0]?.time ?? start;
-    for (const game of games) {
+    let peakAt = rankedGames[0]?.time ?? start;
+    for (const game of rankedGames) {
       if (game.eloAfterGame > peak) {
         peak = game.eloAfterGame;
         peakAt = game.time;
@@ -579,60 +584,59 @@ export class Wrapped {
 
   /** The overall rank of the player at the end of each day of the year with games. Ranks like the leaderboard. */
   #calculateRank(playerId: string, start: number, end: number): WrappedRank {
-    const limit = this.parent.client.gameLimitForRanked;
     const playersProjector = this.parent.eventStore.playersProjector;
-    const known = new Set(this.parent.allPlayers.map((player) => player.id));
-    const elo = new Map<string, number>();
-    const gameCount = new Map<string, number>();
-
-    const isRanked = (id: string) =>
-      (gameCount.get(id) ?? 0) >= limit && playersProjector.getPlayer(id)?.active === true;
-    const rankNow = (): number | undefined => {
-      if ((gameCount.get(playerId) ?? 0) < limit) return undefined;
-      const own = elo.get(playerId) ?? Elo.INITIAL_ELO;
+    const isActive = (id: string) => playersProjector.getPlayer(id)?.active === true;
+    const starts = this.parent.ranking.startsAt(end);
+    // The state after all games at `time`. The calculator ranks a player after the game at `rankedAt`
+    // only before the next game, so a player ranked at `time` gets the start Elo here
+    const eloAt = (map: Map<string, PlayerWithElo>, id: string, time: number): number | undefined => {
+      const player = map.get(id);
+      if (player?.ranked) return player.elo;
+      const start = starts.get(id);
+      return start !== undefined && start.rankedAt <= time ? start.startElo : undefined;
+    };
+    // Orders players with the same Elo, like the leaderboard
+    const tiebreaks = new RankTiebreaks((id) => playersProjector.getPlayer(id)?.createdAt);
+    const rankNow = (map: Map<string, PlayerWithElo>, time: number): number | undefined => {
+      const own = eloAt(map, playerId, time);
+      if (own === undefined) return undefined;
       let higher = 0;
-      for (const [id, value] of elo) {
-        if (id !== playerId && value > own && isRanked(id)) higher++;
+      for (const id of map.keys()) {
+        if (id === playerId || !isActive(id)) continue;
+        const elo = eloAt(map, id, time);
+        if (elo !== undefined && tiebreaks.isAhead({ id, elo }, { id: playerId, elo: own })) higher++;
       }
       return higher + 1;
     };
 
     let startRank: number | undefined;
-    let startTaken = false;
-    let becameRankedAt: number | undefined;
     const history: WrappedRank["history"] = [];
     let currentDay: number | undefined;
+    let dayRank: number | undefined;
 
-    for (const game of this.parent.games) {
-      if (!known.has(game.winner) || !known.has(game.loser)) continue;
-      if (game.playedAt >= end) break;
-      if (game.playedAt >= start && !startTaken) {
-        startRank = rankNow();
-        startTaken = true;
+    const games = this.parent.games.filter((game) => game.playedAt < end);
+    const final = Elo.eloCalculator(games, this.parent.allPlayers, starts, (map, game) => {
+      tiebreaks.addGame(game);
+      if (game.playedAt < start) {
+        startRank = rankNow(map, game.playedAt);
+        return;
       }
-      const day = game.playedAt >= start ? dayKey(game.playedAt) : undefined;
-      if (currentDay !== undefined && day !== currentDay) history.push({ time: currentDay, rank: rankNow() });
+      const day = dayKey(game.playedAt);
+      if (currentDay !== undefined && day !== currentDay) history.push({ time: currentDay, rank: dayRank });
       currentDay = day;
+      dayRank = rankNow(map, game.playedAt);
+    });
+    if (currentDay !== undefined) history.push({ time: currentDay, rank: rankNow(final, end) });
+    else startRank = rankNow(final, end);
 
-      const winnerElo = elo.get(game.winner) ?? Elo.INITIAL_ELO;
-      const loserElo = elo.get(game.loser) ?? Elo.INITIAL_ELO;
-      const { winnersNewElo, losersNewElo } = Elo.calculateELO(winnerElo, loserElo);
-      elo.set(game.winner, winnersNewElo);
-      elo.set(game.loser, losersNewElo);
-      for (const id of [game.winner, game.loser]) {
-        const count = (gameCount.get(id) ?? 0) + 1;
-        gameCount.set(id, count);
-        if (id === playerId && count === limit && game.playedAt >= start) becameRankedAt = game.playedAt;
-      }
-    }
-    if (currentDay !== undefined) history.push({ time: currentDay, rank: rankNow() });
-    if (!startTaken) startRank = rankNow();
+    const rankedAt = this.parent.ranking.rankedAt(playerId);
+    const becameRankedAt = rankedAt !== undefined && rankedAt >= start && rankedAt < end ? rankedAt : undefined;
 
     let best: WrappedRank["best"];
     for (const point of history) {
       if (point.rank !== undefined && (!best || point.rank < best.rank)) best = { rank: point.rank, at: point.time };
     }
-    const rankedPlayers = [...elo.keys()].filter(isRanked).length;
+    const rankedPlayers = [...final.values()].filter((player) => player.ranked && isActive(player.id)).length;
     const endRank = history.length > 0 ? history[history.length - 1].rank : startRank;
     return { start: startRank, end: endRank, best, history, becameRankedAt, rankedPlayers };
   }
@@ -653,7 +657,9 @@ export class Wrapped {
     }
     const toTwinStats = (id: string): WrappedTwinStats => {
       const entry = stats.get(id)!;
-      const gamesInYear = this.parent.leaderboard.getPlayerSummary(id).games.filter((game) => game.time < end);
+      const gamesInYear = this.parent.leaderboard
+        .getPlayerSummary(id)
+        .games.filter((game) => game.time < end && game.ranked);
       return {
         playerId: id,
         games: entry.games,

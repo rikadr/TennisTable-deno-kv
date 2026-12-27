@@ -5,6 +5,7 @@ import { TennisTable } from "../client/client-db/tennis-table";
 import { EventType } from "../client/client-db/event-store/event-types";
 import { PingPongLoader } from "../common/ping-loader";
 import { useAutoSeedTournaments } from "../hooks/use-auto-seed-tournaments";
+import { useAutoRankPlayers } from "../hooks/use-auto-rank-players";
 import { useAchievementsSnapshot } from "../hooks/use-achievements-snapshot";
 import { apiUrl, storageKey } from "../client/tenant/tenant";
 
@@ -144,6 +145,7 @@ const EventDbInner: React.FC<{ events: EventType[]; children: React.ReactNode }>
   }, [events, snapshot]);
 
   useAutoSeedTournaments(tennisTable);
+  useAutoRankPlayers(tennisTable);
 
   return <EventDbContext.Provider value={tennisTable}>{children}</EventDbContext.Provider>;
 };

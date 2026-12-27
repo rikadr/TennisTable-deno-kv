@@ -1,3 +1,4 @@
+import { rankAtGameCount, rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
@@ -40,7 +41,7 @@ describe("Goliath Achievement", () => {
 
   it("awards Goliath when a loss past the record floor establishes the first league record", () => {
     // Goliath beats 200 fresh opponents → Elo well above 1500.
-    // David beats 5 fresh opponents → ranked at Elo ~1073.
+    // David beats 5 fresh opponents → Elo ~1073.
     // David then beats Goliath — the upset yields a ≥30 Elo swing.
     const events: EventType[] = [...buildGoliath(200), createPlayer("david", 5000)];
     for (let i = 0; i < 5; i++) {
@@ -51,7 +52,7 @@ describe("Goliath Achievement", () => {
     }
     events.push(game("upset", 10000, "david", "goliath"));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const goliaths = tt.achievements.getAchievements("goliath").filter((a) => a.type === "goliath");
@@ -96,7 +97,7 @@ describe("Goliath Achievement", () => {
       }
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     for (const id of ["a", "b", "c", "d", "e"]) {
@@ -117,7 +118,7 @@ describe("Goliath Achievement", () => {
     }
     events.push(game("upset", 10000, "david", "goliath"));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
     const progression = tt.achievements.getPlayerProgression("goliath");
 
@@ -134,22 +135,22 @@ describe("Goliath Achievement", () => {
   it("progression current is 0 when the player has no losses", () => {
     const events: EventType[] = [createPlayer("alice", 1), createPlayer("bob", 2), game("g1", 100, "bob", "alice")];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getPlayerProgression("bob").goliath.current).toBe(0);
     expect(tt.achievements.getPlayerProgression("bob").goliath.earned).toBe(0);
   });
 
-  it("progression is 0 for an unranked player (too few games)", () => {
-    // Bob plays just 4 games against Carol → never ranked. He has
+  it("progression is 0 for an unranked player (not ranked)", () => {
+    // Bob plays 4 games against Carol. A player is ranked at the 5th game, so Bob is never ranked. He has
     // losses but no qualifying ones; progression must be 0.
     const events: EventType[] = [createPlayer("bob", 1), createPlayer("carol", 2)];
     for (let i = 0; i < 4; i++) {
       events.push(game(`g${i}`, 100 + i, "carol", "bob"));
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 5) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getPlayerProgression("bob").goliath.current).toBe(0);
@@ -174,18 +175,18 @@ describe("Goliath Achievement", () => {
       data: null,
     });
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getPlayerProgression("goliath").goliath.current).toBeGreaterThanOrEqual(30);
   });
 
   it("progression only counts losses where both players were ranked at the time", () => {
-    // Goliath has 200 wins and is ranked. Alice plays Goliath in her
-    // very first game and wins — Alice is unranked entering the match,
-    // so the loss does not count toward Goliath's progression either.
+    // Goliath and the opponents are ranked from the start, Alice is not.
+    // Alice beats Goliath. Alice is not ranked, so the game moves no Elo
+    // and does not count toward Goliath's progression.
     const events: EventType[] = [
-      ...buildGoliath(200),
+      ...rankFromStart(buildGoliath(200)),
       createPlayer("alice", 5000),
       game("upset", 10000, "alice", "goliath"),
     ];
@@ -197,12 +198,11 @@ describe("Goliath Achievement", () => {
   });
 
   it("does NOT fire when the loser is unranked", () => {
-    // Carol plays only 3 games — never crosses the ranked threshold —
-    // and one of them is a loss to a much higher-rated player. Even if
-    // the Elo swing were large, Carol isn't ranked at the time so
-    // Goliath should not fire.
+    // Goliath is ranked with a very high Elo. Carol has no PLAYER_RANKED
+    // event and loses 1 of 3 games to Goliath. Carol is not ranked, so
+    // Goliath does not fire for Carol.
     const events: EventType[] = [
-      ...buildGoliath(200),
+      ...rankFromStart(buildGoliath(200)),
       createPlayer("carol", 5000),
       game("c1", 10000, "carol", "goliath"),
       game("c2", 10001, "carol", "goliath"),
@@ -227,7 +227,7 @@ describe("Goliath Achievement", () => {
     }
     events.push(game("upset", 10000, "david", "goliath"));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const david = tt.achievements.getAchievements("david").find((a) => a.type === "david");

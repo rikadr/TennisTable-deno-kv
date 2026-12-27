@@ -47,7 +47,7 @@ type Props = {
 
 export const AchievementDetails: React.FC<Props> = ({ type, earnedCount, onShowProgress, onShowRecent }) => {
   const context = useEventDbContext();
-  const label = getAchievementLabel(type, context.client.gameLimitForRanked);
+  const label = getAchievementLabel(type);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const now = Date.now();

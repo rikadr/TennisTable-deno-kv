@@ -1,10 +1,38 @@
+import { BEFORE_ALL_GAMES, rankAtGameCount, rankFromStart } from "../test-utils/ranking-test-utils";
 import { TennisTable } from "../tennis-table";
 import { EventType, EventTypeEnum } from "../event-store/event-types";
 
-// Default GuestClient has gameLimitForRanked = 5.
 const T0 = 1_000_000;
 
-function buildTennisTable(games: [winner: string, loser: string][], retired: string[] = []): TennisTable {
+type Rank = (events: EventType[]) => EventType[];
+
+/** Ranks every player before all games, but not the given players */
+const rankAllExcept =
+  (unranked: string[]): Rank =>
+  (events) =>
+    rankFromStart(events).filter(
+      (event) => event.type !== EventTypeEnum.PLAYER_RANKED || !unranked.includes(event.stream),
+    );
+
+/** Ranks the given players before all games, with the given start Elo */
+const rankWithStartElo =
+  (startElos: Record<string, number>): Rank =>
+  (events) => [
+    ...events,
+    ...Object.entries(startElos).map(
+      ([playerId, startElo], index): EventType => ({
+        type: EventTypeEnum.PLAYER_RANKED,
+        time: T0 * 2 + index,
+        stream: playerId,
+        data: { rankedAt: BEFORE_ALL_GAMES, startElo, source: "admin" },
+      }),
+    ),
+  ];
+
+function buildTennisTable(
+  games: [winner: string, loser: string][],
+  { retired = [], rank = rankAllExcept(["D"]) }: { retired?: string[]; rank?: Rank } = {},
+): TennisTable {
   const players = Array.from(new Set(games.flat()));
   const events: EventType[] = players.map((p, i) => ({
     time: 1000 + i,
@@ -23,13 +51,12 @@ function buildTennisTable(games: [winner: string, loser: string][], retired: str
   retired.forEach((p, i) => {
     events.push({ time: T0 + games.length + i, stream: p, type: EventTypeEnum.PLAYER_DEACTIVATED, data: null });
   });
-  return new TennisTable({ events, referenceTime: T0 + games.length + retired.length });
+  return new TennisTable({ events: rank(events), referenceTime: T0 + games.length + retired.length });
 }
 
 const repeat = (game: [string, string], times: number): [string, string][] => Array.from({ length: times }, () => game);
 
-// A, B and C are ranked. D is unranked and gave 3 wins worth of points to A,
-// so the points pool of the ranked players is larger than 3 x 1000.
+// A, B and C are ranked. D is unranked, so the games with D move no points.
 const games: [string, string][] = [
   ...repeat(["A", "B"], 4),
   ...repeat(["B", "A"], 2),
@@ -48,7 +75,7 @@ describe("Simulations.expectedLeaderBoard", () => {
     const { current, expected } = tennisTable.simulations.expectedLeaderBoard();
 
     expect(current.map((p) => p.id).sort()).toEqual(["A", "B", "C"]);
-    expect(sum(current)).toBeGreaterThan(3 * 1000);
+    expect(sum(current)).toBeCloseTo(3 * 1000, 6);
     expect(sum(expected)).toBeCloseTo(sum(current), 6);
   });
 
@@ -62,7 +89,7 @@ describe("Simulations.expectedLeaderBoard", () => {
   });
 
   it("leaves a retired player out, and adds the score of an included retired player to the pool", () => {
-    const tennisTable = buildTennisTable(games, ["C"]);
+    const tennisTable = buildTennisTable(games, { retired: ["C"] });
     const retiredScore = tennisTable.leaderboard.getCachedLeaderboardMap().get("C")!.elo;
 
     const withoutRetired = tennisTable.simulations.expectedLeaderBoard();
@@ -102,22 +129,24 @@ describe("Simulations.expectedPlayerEloOverTime", () => {
   };
 
   it("gives no expected score at a time when the player is not in the calculation", () => {
-    const elements = expectedOverTime(buildTennisTable(overTimeGames), "A");
+    const tennisTable = buildTennisTable(overTimeGames, { rank: (events) => rankAtGameCount(events, 5) });
+    const elements = expectedOverTime(tennisTable, "A");
 
-    // A and B have 5 games each after the game at T0 + 4.
+    // A and B are ranked at their game 5, the game at T0 + 4.
     expect(elements.length).toBeGreaterThan(0);
     expect(elements.every((element) => element.time >= T0 + 4)).toBe(true);
   });
 
   it("uses the points pool at that time", () => {
-    const tennisTable = buildTennisTable(overTimeGames);
+    // A starts with 1100 Elo and B with 1000 Elo. D is unranked
+    const tennisTable = buildTennisTable(overTimeGames, { rank: rankWithStartElo({ A: 1100, B: 1000 }) });
     const leaderboardMap = tennisTable.leaderboard.getCachedLeaderboardMap();
     const pool = leaderboardMap.get("A")!.elo + leaderboardMap.get("B")!.elo;
     const latestOf = (playerId: string) =>
       expectedOverTime(tennisTable, playerId).find((element) => element.time === T0 + overTimeGames.length - 1)!;
 
     // The expected scores of A and B share the pool of A and B. A beat D, so A gets the larger part.
-    expect(pool).toBeGreaterThan(2 * 1000 + 20);
+    expect(pool).toBeCloseTo(1100 + 1000, 6);
     expect(latestOf("A").elo + latestOf("B").elo).toBeCloseTo(pool, 3);
     expect(latestOf("A").elo).toBeGreaterThan(pool / 2);
   });
@@ -133,7 +162,7 @@ describe("Simulations.expectedPlayerEloOverTime", () => {
   });
 
   it("ends a retired player's line at the moment of retirement, after a point at the last game", () => {
-    const tennisTable = buildTennisTable(games, ["C"]);
+    const tennisTable = buildTennisTable(games, { retired: ["C"] });
     const retiredAt = tennisTable.eventStore.playersProjector.getPlayer("C")!.retiredAt!;
     const points = expectedOverTime(tennisTable, "C").sort((a, b) => a.time - b.time);
 

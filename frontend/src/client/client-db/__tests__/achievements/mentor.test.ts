@@ -12,9 +12,16 @@ describe("Mentor Achievement", () => {
     data: { playedAt: time, winner, loser },
   });
 
-  // 5-player double round-robin (20 games). The final standings are A=1,
-  // B=2, C=3, D=4, E=5. A plays the first game of every other player, and B
-  // plays the first game of A.
+  const ranked = (playerId: string, rankedAt: number, startElo = 1000): EventType => ({
+    time: rankedAt,
+    stream: playerId,
+    type: EventTypeEnum.PLAYER_RANKED,
+    data: { rankedAt, startElo, source: "admin" },
+  });
+
+  // 5-player double round-robin (20 games, times 100..119). The final
+  // standings are A=1, B=2, C=3, D=4, E=5. A plays the first game of every
+  // other player, and B plays the first game of A.
   const players = ["a", "b", "c", "d", "e"];
   const pairs: [string, string][] = [
     ["a", "b"],
@@ -44,14 +51,19 @@ describe("Mentor Achievement", () => {
     return events;
   };
 
+  // A, B, C and D are ranked before the games. E is ranked at 113 with a low
+  // start Elo, so 5 players are ranked from 113.
+  const fiveRanked = [ranked("a", 50), ranked("b", 50), ranked("c", 50), ranked("d", 50), ranked("e", 113, 900)];
+
   const mentorAwards = (tt: TennisTable, playerId: string) =>
     tt.achievements.getAchievements(playerId).filter((a) => a.type === "mentor");
 
   it("awards the first opponent of each player who reaches the top 3", () => {
-    const tt = new TennisTable({ events: setup(players, pairs) });
+    const tt = new TennisTable({ events: [...setup(players, pairs), ...fiveRanked] });
     tt.achievements.calculateAchievements();
 
     // A was the first opponent of B and C, who reach the podium. D and E never do.
+    // The ranking of E at 113 gives the awards.
     const a = mentorAwards(tt, "a");
     expect(a.map((award) => award.data.protege).sort()).toEqual(["b", "c"]);
     // B was the first opponent of A.
@@ -64,7 +76,7 @@ describe("Mentor Achievement", () => {
   });
 
   it("awards at the same moment as the On the Podium of the protege", () => {
-    const tt = new TennisTable({ events: setup(players, pairs) });
+    const tt = new TennisTable({ events: [...setup(players, pairs), ...fiveRanked] });
     tt.achievements.calculateAchievements();
 
     for (const protege of ["b", "c"]) {
@@ -78,10 +90,16 @@ describe("Mentor Achievement", () => {
 
   it("does not award while fewer than 5 players are ranked", () => {
     const tt = new TennisTable({
-      events: setup(
-        ["a", "b", "c", "d"],
-        pairs.filter(([winner, loser]) => winner !== "e" && loser !== "e"),
-      ),
+      events: [
+        ...setup(
+          ["a", "b", "c", "d"],
+          pairs.filter(([winner, loser]) => winner !== "e" && loser !== "e"),
+        ),
+        ranked("a", 50),
+        ranked("b", 50),
+        ranked("c", 50),
+        ranked("d", 50),
+      ],
     });
     tt.achievements.calculateAchievements();
 
@@ -89,7 +107,7 @@ describe("Mentor Achievement", () => {
   });
 
   it("measures the progress from the highest protege without a Mentor", () => {
-    const tt = new TennisTable({ events: setup(players, pairs) });
+    const tt = new TennisTable({ events: [...setup(players, pairs), ...fiveRanked] });
     tt.achievements.calculateAchievements();
 
     // A has a Mentor for B and C. D is at rank 4 of 5: last place is 0 and
@@ -103,7 +121,7 @@ describe("Mentor Achievement", () => {
   });
 
   it("shows no progress for a player who was not a first opponent", () => {
-    const tt = new TennisTable({ events: setup(players, pairs) });
+    const tt = new TennisTable({ events: [...setup(players, pairs), ...fiveRanked] });
     tt.achievements.calculateAchievements();
 
     const progression = tt.achievements.getPlayerProgression("e").mentor;

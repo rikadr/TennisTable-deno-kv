@@ -44,8 +44,11 @@ const signedGroup = (group: number): string => `${group > 0 ? "+" : ""}${group}`
 export const MatchupsTab: React.FC<{ view: GapView; setView: (view: GapView) => void }> = ({ view, setView }) => {
   const context = useEventDbContext();
 
-  const gaps = useMemo(() => ratingGapDistribution(context.games, context.allPlayers, view), [context, view]);
-  const upsets = useMemo(() => upsetRate(context.games, context.allPlayers), [context]);
+  const gaps = useMemo(
+    () => ratingGapDistribution(context.games, context.allPlayers, context.ranking.starts, view),
+    [context, view],
+  );
+  const upsets = useMemo(() => upsetRate(context.games, context.allPlayers, context.ranking.starts), [context]);
 
   return (
     <div className="flex flex-col gap-4">

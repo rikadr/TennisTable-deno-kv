@@ -60,21 +60,14 @@ describe("tenant", () => {
     expect(session.token).toBe("optio-token");
   });
 
-  it("uses the server configuration and the game limit in the calculations", () => {
+  it("uses the server configuration in the calculations", () => {
     setTenant(optio);
     expect(getClientConfig()).toMatchObject({
       id: "optio",
       name: "Optio from server",
       theme: Theme.CLIENT_OPTIO,
-      gameLimitForRanked: 12,
     });
-    expect(new TennisTable({ events: [] }).client.gameLimitForRanked).toBe(12);
-  });
-
-  it("does not keep a game limit override", () => {
-    setTenant(optio);
-    new TennisTable({ events: [], gameLimitForRankedOverride: 1 });
-    expect(getClientConfig().gameLimitForRanked).toBe(12);
+    expect(new TennisTable({ events: [] }).client.name).toBe("Optio from server");
   });
 
   it("gives a new tenant the guest look and the default theme when its theme is not known", () => {

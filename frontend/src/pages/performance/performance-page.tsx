@@ -222,7 +222,7 @@ function collectDatasetMetrics(context: TennisTable) {
     },
     tournaments: { total: context.tournaments.getTournaments().length },
     seasons: { total: context.seasons.getSeasons().length },
-    gameLimitForRanked: context.client.gameLimitForRanked,
+    rankingRules: context.ranking.rules ?? null,
   };
 }
 

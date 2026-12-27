@@ -51,9 +51,7 @@ export const ProgressList: React.FC<ProgressListProps> = ({ selectedType }) => {
                 {ACHIEVEMENT_LABELS[selectedType as AchievementType]?.title}
               </span>
             </h2>
-            <p className="text-sm opacity-70 mt-2">
-              {getAchievementLabel(selectedType, context.client.gameLimitForRanked).description}
-            </p>
+            <p className="text-sm opacity-70 mt-2">{getAchievementLabel(selectedType).description}</p>
           </div>
 
           {playersProgress.map(({ player, isRetired, current, target, percent, earned }, index) => {

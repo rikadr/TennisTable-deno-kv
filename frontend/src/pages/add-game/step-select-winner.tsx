@@ -15,9 +15,15 @@ export const StepSelectWinner: React.FC<{
   const context = useEventDbContext();
   const player1Elo = context.leaderboard.getPlayerSummary(player1).elo;
   const player2Elo = context.leaderboard.getPlayerSummary(player2).elo;
+  // A game moves points only when both players are ranked
+  const bothRanked = context.ranking.isRanked(player1) && context.ranking.isRanked(player2);
 
-  const EloIfPlayer1Wins = Elo.calculateELO(player1Elo, player2Elo);
-  const EloIfPlayer2Wins = Elo.calculateELO(player2Elo, player1Elo);
+  const EloIfPlayer1Wins = bothRanked
+    ? Elo.calculateELO(player1Elo, player2Elo)
+    : { winnersNewElo: player1Elo, losersNewElo: player2Elo };
+  const EloIfPlayer2Wins = bothRanked
+    ? Elo.calculateELO(player2Elo, player1Elo)
+    : { winnersNewElo: player2Elo, losersNewElo: player1Elo };
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
@@ -82,7 +88,7 @@ const PlayerBox: React.FC<{
         <div className="flex items-center space-x-4">
           <ProfilePicture playerId={playerId} size={64} border={4} />
           <h3 className="text-xl font-semibold">{context.playerName(playerId)}</h3>
-          {eloDiffAfterGame && (
+          {!!eloDiffAfterGame && (
             <span className="text-2xl italic font-thin">
               {eloDiffAfterGame > 0 && "+"}
               {fmtNum(eloDiffAfterGame)}

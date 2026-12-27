@@ -1,4 +1,6 @@
 import { Elo } from "./elo";
+import { compareRankOrder, RankTiebreaks } from "./ranking/rank-order";
+import { MIN_RANKED_PLAYERS } from "./ranking/ranking-engine";
 import { EventTypeEnum } from "./event-store/event-types";
 import { TennisTable } from "./tennis-table";
 import { TournamentBracket } from "./tournaments/bracket";
@@ -477,13 +479,12 @@ export class HallOfFame {
   #getPeakElos(): Map<string, number> {
     if (this.peakEloCache) return this.peakEloCache;
     const peaks = new Map<string, number>();
-    const gameLimitForRanked = this.parent.client.gameLimitForRanked;
-    const trackPeak = (player: { id: string; elo: number; totalGames: number } | undefined) => {
-      if (!player || player.totalGames < gameLimitForRanked) return;
+    const trackPeak = (player: { id: string; elo: number; ranked: boolean } | undefined) => {
+      if (!player || !player.ranked) return;
       const current = peaks.get(player.id);
       if (current === undefined || player.elo > current) peaks.set(player.id, player.elo);
     };
-    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, (map, game) => {
+    Elo.eloCalculator(this.parent.games, this.parent.allPlayers, this.parent.ranking.starts, (map, game) => {
       trackPeak(map.get(game.winner));
       trackPeak(map.get(game.loser));
     });
@@ -503,13 +504,13 @@ export class HallOfFame {
   #getPodiumDaysByPlayer(): Map<string, { rank1Days: number; rank2to3Days: number; rank4to5Days: number }> {
     if (this.podiumMsCache) return this.podiumMsCache;
     const ONE_DAY = 24 * 60 * 60 * 1000;
-    const gameLimitForRanked = this.parent.client.gameLimitForRanked;
-    const MIN_RANKED_FOR_PODIUM = 5;
+    const MIN_RANKED_FOR_PODIUM = MIN_RANKED_PLAYERS;
     const PODIUM_SIZE = 5;
 
     type Timeline =
       | { kind: "game"; time: number; winner: string; loser: string }
-      | { kind: "activity"; time: number; playerId: string; active: boolean };
+      | { kind: "activity"; time: number; playerId: string; active: boolean }
+      | { kind: "ranked"; time: number; playerId: string; startElo: number };
 
     const timeline: Timeline[] = [];
     for (const event of this.parent.events) {
@@ -528,20 +529,26 @@ export class HallOfFame {
     for (const game of this.parent.games) {
       timeline.push({ kind: "game", time: game.playedAt, winner: game.winner, loser: game.loser });
     }
+    // Pushed after the games, so the stable sort puts a ranking after a game at the same time
+    for (const [playerId, { rankedAt, startElo }] of this.parent.ranking.starts) {
+      timeline.push({ kind: "ranked", time: rankedAt, playerId, startElo });
+    }
     timeline.sort((a, b) => a.time - b.time);
 
-    type State = { elo: number; totalGames: number; active: boolean };
+    type State = { elo: number; totalGames: number; active: boolean; ranked: boolean };
     const playerState = new Map<string, State>();
+    const rankedBeforeCreation = new Map<string, number>();
     let currentPodium: string[] = [];
     let lastTime: number | undefined;
 
+    // Orders players with the same Elo, like the leaderboard
+    const tiebreaks = new RankTiebreaks((id) => this.parent.eventStore.playersProjector.getPlayer(id)?.createdAt);
+
     const recomputePodium = (): string[] => {
-      const ranked = Array.from(playerState.entries()).filter(
-        ([, s]) => s.active && s.totalGames >= gameLimitForRanked,
-      );
+      const ranked = Array.from(playerState.entries()).filter(([, s]) => s.active && s.ranked);
       if (ranked.length < MIN_RANKED_FOR_PODIUM) return [];
       return ranked
-        .sort((a, b) => b[1].elo - a[1].elo)
+        .sort((a, b) => compareRankOrder(tiebreaks.stats(a[0], a[1].elo), tiebreaks.stats(b[0], b[1].elo)))
         .slice(0, PODIUM_SIZE)
         .map(([id]) => id);
     };
@@ -578,16 +585,34 @@ export class HallOfFame {
         if (winner && loser) {
           winner.totalGames++;
           loser.totalGames++;
-          const { winnersNewElo, losersNewElo } = Elo.calculateELO(winner.elo, loser.elo);
-          winner.elo = winnersNewElo;
-          loser.elo = losersNewElo;
+          tiebreaks.addGame({ winner: entry.winner, loser: entry.loser, playedAt: entry.time });
+          if (winner.ranked && loser.ranked) {
+            const { winnersNewElo, losersNewElo } = Elo.calculateELO(winner.elo, loser.elo);
+            winner.elo = winnersNewElo;
+            loser.elo = losersNewElo;
+          }
+        }
+      } else if (entry.kind === "ranked") {
+        const state = playerState.get(entry.playerId);
+        if (state) {
+          state.ranked = true;
+          state.elo = entry.startElo;
+        } else {
+          // A ranking can be earlier than the creation of the player
+          rankedBeforeCreation.set(entry.playerId, entry.startElo);
         }
       } else {
         const existing = playerState.get(entry.playerId);
         if (existing) {
           existing.active = entry.active;
         } else {
-          playerState.set(entry.playerId, { elo: Elo.INITIAL_ELO, totalGames: 0, active: entry.active });
+          const startElo = rankedBeforeCreation.get(entry.playerId);
+          playerState.set(entry.playerId, {
+            elo: startElo ?? Elo.INITIAL_ELO,
+            totalGames: 0,
+            active: entry.active,
+            ranked: startElo !== undefined,
+          });
         }
       }
 

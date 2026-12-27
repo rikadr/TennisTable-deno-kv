@@ -1,3 +1,4 @@
+import { rankFromStart } from "../../test-utils/ranking-test-utils";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 import { TennisTable } from "../../tennis-table";
 
@@ -5,7 +6,6 @@ import { TennisTable } from "../../tennis-table";
 // wins and losses both count. Same cohort semantics as Full House / Humbled:
 // the target is the ranked cohort at the moment of the check, ≥5 ranked
 // players required, and the earner does not need to be ranked themselves.
-// Default GuestClient has gameLimitForRanked = 5.
 
 describe("Everybody's Opponent Achievement", () => {
   const createPlayer = (id: string, time: number): EventType => ({
@@ -62,7 +62,7 @@ describe("Everybody's Opponent Achievement", () => {
 
   it("awards every player of a full round-robin — losses count as much as wins", () => {
     const events = fivePlayerSetup();
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     // A wins everything, E loses everything — both have played everyone.
@@ -81,7 +81,7 @@ describe("Everybody's Opponent Achievement", () => {
       events.push(game(`f-${i}`, 1000 + i, "a", "f"));
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("f").filter((x) => x.type === "everybodys-opponent")).toHaveLength(0);
@@ -111,7 +111,7 @@ describe("Everybody's Opponent Achievement", () => {
       }
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     for (const playerId of ["a", "b", "c", "d"]) {
@@ -139,7 +139,7 @@ describe("Everybody's Opponent Achievement", () => {
     const deactivationTime = 5000;
     events.push(deactivate("f", deactivationTime));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const aAwards = tt.achievements.getAchievements("a").filter((x) => x.type === "everybodys-opponent");
@@ -158,7 +158,7 @@ describe("Everybody's Opponent Achievement", () => {
       events.push(game(`f-${i}`, 1000 + i, "a", "f"));
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const fProgress = tt.achievements.getPlayerProgression("f");

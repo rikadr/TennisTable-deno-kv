@@ -15,5 +15,4 @@ export class DeepinsightClient implements ClientConfig {
   snow = false;
   title = "Deepinsight - bordtennis";
   favicon = "🔮";
-  gameLimitForRanked = 5;
 }

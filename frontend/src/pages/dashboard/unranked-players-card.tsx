@@ -1,7 +1,7 @@
+import { RankingProgressCompact, rankingRulesText } from "../player/ranking-progress";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useEventDbContext } from "../../wrappers/event-db-context";
-import { fmtNum } from "../../common/number-utils";
 import { DashboardCard } from "./dashboard-card";
 import { DashboardSeasonState, LeaderboardView } from "./dashboard-season";
 import { DASHBOARD_ROW_CLASS_NAME, PlayerNameCell } from "./dashboard-table";
@@ -56,14 +56,14 @@ export const UnrankedPlayersCard: React.FC<{ view: LeaderboardView; season: Dash
   return (
     <DashboardCard
       title="Unranked players"
-      subtitle={`Play ${context.client.gameLimitForRanked} or more games to get ranked`}
+      subtitle={`${rankingRulesText(context.ranking.getRequirements())} to get ranked`}
       className="pb-1"
     >
       <table className="w-full text-primary-text border-collapse">
         <thead className="border-b border-primary-text/50">
           <tr className="text-sm xs:text-lg md:text-xl text-primary-text">
             <th className="py-1 px-1 xs:px-2 text-left font-normal">Player</th>
-            <th className="py-1 px-1 xs:px-2 text-right font-light">Elo</th>
+            <th className="py-1 px-1 xs:px-2 text-right font-light">Progress</th>
             <th className="py-1 px-1 xs:px-2 text-right font-light">Games</th>
           </tr>
         </thead>
@@ -72,7 +72,7 @@ export const UnrankedPlayersCard: React.FC<{ view: LeaderboardView; season: Dash
             <tr key={player.id} onClick={() => navigate(`/player/${player.id}`)} className={DASHBOARD_ROW_CLASS_NAME}>
               <PlayerNameCell playerId={player.id} />
               <td className="py-1 px-1 xs:px-2 text-right w-[1%] whitespace-nowrap">
-                {fmtNum(player.elo, { digits: 0 })}
+                <RankingProgressCompact playerId={player.id} />
               </td>
               <td className="py-1 px-1 xs:px-2 text-right w-[1%] whitespace-nowrap">{player.games.length}</td>
             </tr>
@@ -80,7 +80,9 @@ export const UnrankedPlayersCard: React.FC<{ view: LeaderboardView; season: Dash
           {playersWithNoGames.map((player) => (
             <tr key={player.id} onClick={() => navigate(`/player/${player.id}`)} className={DASHBOARD_ROW_CLASS_NAME}>
               <PlayerNameCell playerId={player.id} />
-              <td className="py-1 px-1 xs:px-2 text-right w-[1%] whitespace-nowrap">-</td>
+              <td className="py-1 px-1 xs:px-2 text-right w-[1%] whitespace-nowrap">
+                <RankingProgressCompact playerId={player.id} />
+              </td>
               <td className="py-1 px-1 xs:px-2 text-right w-[1%] whitespace-nowrap">0</td>
             </tr>
           ))}

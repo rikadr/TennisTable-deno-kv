@@ -31,7 +31,7 @@ export const AchievementsList: React.FC<AchievementsListProps> = ({ achievements
     return achievements.filter((achievement) => {
       let text = labelText.get(achievement.type);
       if (text === undefined) {
-        const label = getAchievementLabel(achievement.type, context.client.gameLimitForRanked);
+        const label = getAchievementLabel(achievement.type);
         text = `${label.title} ${label.description} ${achievement.type}`.toLowerCase();
         labelText.set(achievement.type, text);
       }
@@ -104,7 +104,7 @@ export const AchievementsList: React.FC<AchievementsListProps> = ({ achievements
 
           <ul className="divide-y divide-primary-text/10">
             {day.items.map((achievement, index) => {
-              const label = getAchievementLabel(achievement.type, context.client.gameLimitForRanked);
+              const label = getAchievementLabel(achievement.type);
               const detailsLink = achievementsLink(searchParams, { type: achievement.type, view: "details" });
 
               return (

@@ -35,13 +35,22 @@ export const PlayerEloGraph: React.FC<{ playerId: string }> = ({ playerId }) => 
   const [showExpectedElo, setShowExpectedElo] = useState(false);
   const { startSimulation, simulatedElos, simulationProgress, simulationIsDone } = useEloSimulationWorker();
 
+  // The graph starts when the player becomes ranked. The games before that move no points
+  const rankingStart = context.ranking.starts.get(playerId);
+  const rankedGames = summary.games.filter((game) => game.ranked);
   const graphGames: ((typeof summary.games)[number] & { simulatedElo?: number; simulatedEloDiff?: number })[] =
     useMemo(() => {
-      const games = [...summary.games];
+      const games = [...rankedGames];
+      const startEntry = {
+        eloAfterGame: rankingStart?.startElo ?? Elo.INITIAL_ELO,
+        pointsDiff: 0,
+        time: rankingStart?.rankedAt ?? 0,
+        ranked: true,
+      };
       if (showExpectedElo) {
-        const firstRankedGameTime = games[context.client.gameLimitForRanked - 1].time;
+        const firstRankedGameTime = startEntry.time;
         const entries: ((typeof summary.games)[number] & { simulatedElo?: number; simulatedEloDiff?: number })[] = [
-          { eloAfterGame: Elo.INITIAL_ELO, pointsDiff: 0, time: 0 },
+          startEntry,
         ];
         const allGameTimes = new Set<number>([...games.map((g) => g.time), ...simulatedElos.map((s) => s.time)]);
         for (const gameTime of Array.from(allGameTimes).sort((a, b) => a - b)) {
@@ -70,13 +79,13 @@ export const PlayerEloGraph: React.FC<{ playerId: string }> = ({ playerId }) => 
 
         return entries;
       }
-      games.unshift({ eloAfterGame: Elo.INITIAL_ELO, pointsDiff: 0, time: 0 });
+      games.unshift(startEntry);
 
       return games;
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [showExpectedElo, simulatedElos, playerId]);
 
-  if (summary.games.length === 0) {
+  if (rankingStart === undefined) {
     return null;
   }
 
@@ -193,7 +202,7 @@ export const PlayerEloGraph: React.FC<{ playerId: string }> = ({ playerId }) => 
           )}
         </div>
       )}
-      {!showExpectedElo && summary.games.length >= context.client.gameLimitForRanked && (
+      {!showExpectedElo && (
         <button
           className="mb-4 px-2 py-1 bg-secondary-background text-secondary-text hover:bg-secondary-background/50 rounded-lg"
           onClick={() =>
@@ -223,20 +232,18 @@ export const PlayerEloGraph: React.FC<{ playerId: string }> = ({ playerId }) => 
               {lastEntry.simulatedElo! - lastEntry.eloAfterGame > 0 ? "↗" : "↘"}
             </p>
           </div>
-          {summary.games.length >= context.client.gameLimitForRanked + 1 &&
-            entryBeforeLastGame?.simulatedElo &&
-            lastGame.simulatedElo && (
-              <div className="p-1">
-                <p className="text-sm mb-1 whitespace-nowrap">Last game</p>
-                <p className="text-2xl font-bold">
-                  {fmtNum(lastGame.simulatedElo - entryBeforeLastGame.simulatedElo, {
-                    digits: 0,
-                    signedPositive: true,
-                  })}{" "}
-                  {lastGame.simulatedElo - entryBeforeLastGame.simulatedElo > 0 ? "↗" : "↘"}
-                </p>
-              </div>
-            )}
+          {rankedGames.length >= 1 && entryBeforeLastGame?.simulatedElo && lastGame.simulatedElo && (
+            <div className="p-1">
+              <p className="text-sm mb-1 whitespace-nowrap">Last game</p>
+              <p className="text-2xl font-bold">
+                {fmtNum(lastGame.simulatedElo - entryBeforeLastGame.simulatedElo, {
+                  digits: 0,
+                  signedPositive: true,
+                })}{" "}
+                {lastGame.simulatedElo - entryBeforeLastGame.simulatedElo > 0 ? "↗" : "↘"}
+              </p>
+            </div>
+          )}
           {lastGame.simulatedElo && lastEntry.simulatedElo && (
             <div className="p-1">
               <p className="text-sm mb-1 whitespace-nowrap">

@@ -1,3 +1,4 @@
+import { rankFromStart } from "../test-utils/ranking-test-utils";
 import { TennisTable } from "../tennis-table";
 import { EventType, EventTypeEnum } from "../event-store/event-types";
 
@@ -26,7 +27,7 @@ describe("PlayerOponentDistribution", () => {
   it("returns an empty distribution for a player with no games", () => {
     const events = [player("me"), player("a"), player("b"), game("a", "b")];
 
-    expect(new TennisTable({ events }).playerOponentDistribution.get("me")).toEqual({
+    expect(new TennisTable({ events: rankFromStart(events) }).playerOponentDistribution.get("me")).toEqual({
       avgDiff: 0,
       diffGraphData: [],
     });
@@ -35,7 +36,7 @@ describe("PlayerOponentDistribution", () => {
   it("returns an empty distribution for a player that does not exist", () => {
     const events = [player("a"), player("b"), game("a", "b")];
 
-    expect(new TennisTable({ events }).playerOponentDistribution.get("nobody")).toEqual({
+    expect(new TennisTable({ events: rankFromStart(events) }).playerOponentDistribution.get("nobody")).toEqual({
       avgDiff: 0,
       diffGraphData: [],
     });
@@ -44,7 +45,9 @@ describe("PlayerOponentDistribution", () => {
   it("averages the score difference of the opponents a player has met", () => {
     const events = [player("me"), player("a"), game("me", "a"), game("a", "me")];
 
-    const { avgDiff, diffGraphData } = new TennisTable({ events }).playerOponentDistribution.get("me");
+    const { avgDiff, diffGraphData } = new TennisTable({ events: rankFromStart(events) }).playerOponentDistribution.get(
+      "me",
+    );
 
     // Both games are against an opponent who starts on the same elo, so the first game is an even
     // matchup and the second is played against an opponent that just lost points.

@@ -53,9 +53,7 @@ export const ACHIEVEMENT_LABELS: Record<AchievementType, { title: string; descri
   },
   ranked: {
     title: "Ranked",
-    // The number of games is client-specific (gameLimitForRanked); the
-    // concrete count is filled in by getAchievementLabel at render time.
-    description: "Play enough games to qualify for the leaderboard",
+    description: "Meet the ranking rules to qualify for the leaderboard",
     icon: "🔢",
   },
   "donut-1": {
@@ -494,18 +492,9 @@ export const ACHIEVEMENT_LABELS: Record<AchievementType, { title: string; descri
   },
 };
 
-// Resolves the display label for an achievement type, filling in any
-// client-specific values. The "ranked" description embeds the current
-// gameLimitForRanked so players see the exact number of games required.
-export function getAchievementLabel(
-  type: string,
-  gameLimitForRanked: number,
-): { title: string; description: string; icon: string } {
-  const label = ACHIEVEMENT_LABELS[type as AchievementType] || { title: type, description: "", icon: "🏅" };
-  if (type === "ranked") {
-    return { ...label, description: `Play ${gameLimitForRanked} games to qualify for the leaderboard` };
-  }
-  return label;
+// Resolves the display label for an achievement type.
+export function getAchievementLabel(type: string): { title: string; description: string; icon: string } {
+  return ACHIEVEMENT_LABELS[type as AchievementType] || { title: type, description: "", icon: "🏅" };
 }
 
 // Wording for the Hero of the Day / Week / Month records — they share the
@@ -672,14 +661,9 @@ const AchievementsTab: React.FC<AchievementsTabProps> = ({ achievements, query, 
   const [searchParams] = useSearchParams();
   const normalizedQuery = query.trim().toLowerCase();
 
-  const gameLimitForRanked = context.client.gameLimitForRanked;
   const visibleAchievements = normalizedQuery
     ? achievements.filter((achievement) =>
-        matchesAchievementSearch(
-          achievement.type,
-          getAchievementLabel(achievement.type, gameLimitForRanked),
-          normalizedQuery,
-        ),
+        matchesAchievementSearch(achievement.type, getAchievementLabel(achievement.type), normalizedQuery),
       )
     : achievements;
 
@@ -712,7 +696,7 @@ const AchievementsTab: React.FC<AchievementsTabProps> = ({ achievements, query, 
         <p className="text-sm text-secondary-text/70">No achievements match "{query.trim()}".</p>
       )}
       {visibleAchievements.map((achievement, index) => {
-        const label = getAchievementLabel(achievement.type, gameLimitForRanked);
+        const label = getAchievementLabel(achievement.type);
         const highlighted = highlightedKey !== null && index === highlightedIndex;
 
         return (
@@ -1272,8 +1256,6 @@ const ProgressTab: React.FC<ProgressTabProps> = ({ progression, playerId, query,
 
   useScrollToRow(highlightedType ? playerAchievementRowId(highlightedType) : undefined);
 
-  const gameLimitForRanked = context.client.gameLimitForRanked;
-
   const allProgressItems = useMemo(
     () =>
       Object.entries(progression).map(([type, data]) => {
@@ -1283,7 +1265,7 @@ const ProgressTab: React.FC<ProgressTabProps> = ({ progression, playerId, query,
 
         return {
           type,
-          label: getAchievementLabel(type, gameLimitForRanked),
+          label: getAchievementLabel(type),
           data,
           hasEarned,
           // The percentage the row shows. An achievement without a measurable
@@ -1298,7 +1280,7 @@ const ProgressTab: React.FC<ProgressTabProps> = ({ progression, playerId, query,
               : 0,
         };
       }),
-    [progression, gameLimitForRanked],
+    [progression],
   );
 
   // Sorting is stable, so items with the same progress keep the default order.

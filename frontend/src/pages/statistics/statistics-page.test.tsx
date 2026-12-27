@@ -1,3 +1,4 @@
+import { rankFromStart } from "../../client/client-db/test-utils/ranking-test-utils";
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -88,7 +89,7 @@ function buildEvents(gameCount = 120): EventType[] {
 }
 
 function renderTab(tab: string, events: EventType[] = buildEvents()) {
-  const context = new TennisTable({ events, gameLimitForRankedOverride: 3 });
+  const context = new TennisTable({ events: rankFromStart(events) });
   return render(
     <MemoryRouter initialEntries={[`/statistics?tab=${tab}`]}>
       <EventDbContext.Provider value={context}>

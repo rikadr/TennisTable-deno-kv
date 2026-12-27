@@ -1,3 +1,4 @@
+import { rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
@@ -9,10 +10,37 @@ describe("On the Podium Achievement", () => {
     data: { playedAt: time, winner, loser },
   });
 
-  // 5-player double round-robin (20 games). After playback every player
-  // has 8 games (ranked) and standings are A=1, B=2, C=3, D=4, E=5. All
-  // 5 ranked from time 113 onward.
-  const fivePlayerSetup = (): EventType[] => {
+  const ranked = (playerId: string, rankedAt: number, startElo = 1000): EventType => ({
+    time: rankedAt,
+    stream: playerId,
+    type: EventTypeEnum.PLAYER_RANKED,
+    data: { rankedAt, startElo, source: "admin" },
+  });
+
+  // A, B, C and D are ranked before the games. E is ranked at 113 with a low
+  // start Elo, so 5 players are ranked from 113.
+  const fiveRanked = (): EventType[] => [
+    ranked("a", 50),
+    ranked("b", 50),
+    ranked("c", 50),
+    ranked("d", 50),
+    ranked("e", 113, 900),
+  ];
+
+  // Six players: A, B, C and D are ranked before the games. E and F are
+  // ranked at 114 with low start Elos, so 5 or more players are ranked from 114.
+  const sixRanked = (): EventType[] => [
+    ranked("a", 50),
+    ranked("b", 50),
+    ranked("c", 50),
+    ranked("d", 50),
+    ranked("e", 114, 900),
+    ranked("f", 114, 850),
+  ];
+
+  // 5-player double round-robin (20 games, times 100..119) without rankings.
+  // With fiveRanked() the standings are A=1, B=2, C=3, D=4, E=5.
+  const fivePlayerGames = (): EventType[] => {
     const events: EventType[] = [
       { time: 1, stream: "a", type: EventTypeEnum.PLAYER_CREATED, data: { name: "A" } },
       { time: 2, stream: "b", type: EventTypeEnum.PLAYER_CREATED, data: { name: "B" } },
@@ -41,16 +69,20 @@ describe("On the Podium Achievement", () => {
     return events;
   };
 
+  const fivePlayerSetup = (): EventType[] => [...fivePlayerGames(), ...fiveRanked()];
+
   it("awards the achievement to ranked players in top 3 with ≥5 ranked", () => {
     const tt = new TennisTable({ events: fivePlayerSetup() });
     tt.achievements.calculateAchievements();
 
-    // A first lands in top 3 at game 113 (final ranked player crosses
-    // the threshold). B and C are awarded on game 114 (B as winner, C as
-    // loser who is still rank #3 post-match).
+    // A, B and C are in the top 3 when E is ranked at 113. The ranking gives
+    // the awards.
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "on-the-podium")).toHaveLength(1);
     expect(tt.achievements.getAchievements("b").filter((x) => x.type === "on-the-podium")).toHaveLength(1);
     expect(tt.achievements.getAchievements("c").filter((x) => x.type === "on-the-podium")).toHaveLength(1);
+    for (const id of ["a", "b", "c"]) {
+      expect(tt.achievements.getAchievements(id).find((x) => x.type === "on-the-podium")?.earnedAt).toBe(113);
+    }
     // D and E never end in top 3 — no podium.
     expect(tt.achievements.getAchievements("d").filter((x) => x.type === "on-the-podium")).toHaveLength(0);
     expect(tt.achievements.getAchievements("e").filter((x) => x.type === "on-the-podium")).toHaveLength(0);
@@ -91,7 +123,7 @@ describe("On the Podium Achievement", () => {
       }
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getPlayerProgression("a")["on-the-podium"].best).toBeUndefined();
@@ -121,7 +153,7 @@ describe("On the Podium Achievement", () => {
         events.push(game(`g-${round}-${winner}-${loser}`, t++, winner, loser));
       }
     }
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     for (const id of ["a", "b", "c", "d"]) {
@@ -129,11 +161,11 @@ describe("On the Podium Achievement", () => {
     }
   });
 
-  it("does NOT award on the very match where a player first becomes ranked", () => {
+  it("awards on the ranking, not on the game at the same time", () => {
     // After the 20-game setup all 5 are ranked. F joins and beats E five
-    // times. On F's 5th game F crosses the threshold and lands in top 3
-    // (above B/C/D/E by Elo), but F was unranked entering this match, so
-    // no podium is awarded.
+    // times, but F is unranked, so the games move no points. F is ranked at
+    // the time of the 5th game. The ranking comes after that game, so the
+    // game does not give the podium. The ranking puts F at rank #3 and gives it.
     const events: EventType[] = [
       ...fivePlayerSetup(),
       { time: 6, stream: "f", type: EventTypeEnum.PLAYER_CREATED, data: { name: "F" } },
@@ -142,19 +174,23 @@ describe("On the Podium Achievement", () => {
       game("fe-3", 202, "f", "e"),
       game("fe-4", 203, "f", "e"),
       game("fe-5", 204, "f", "e"),
+      ranked("f", 204),
     ];
 
     const tt = new TennisTable({ events });
     tt.achievements.calculateAchievements();
 
-    expect(tt.achievements.getAchievements("f").filter((x) => x.type === "on-the-podium")).toHaveLength(0);
+    const fPodium = tt.achievements.getAchievements("f").filter((x) => x.type === "on-the-podium");
+    expect(fPodium).toHaveLength(1);
+    expect(fPodium[0].earnedAt).toBe(204);
+    expect(fPodium[0].earnedByGame).toBeUndefined();
+    // The start Elo, because the game at the time of the ranking moves no points.
+    expect(fPodium[0].data.elo).toBe(1000);
   });
 
-  it("does NOT award at the very beginning when no player is yet ranked", () => {
-    // First round-robin of the 5-player setup only (10 games). Each
-    // player has just 4 games — nobody is ranked yet.
-    const events = fivePlayerSetup().slice(0, 5 + 10);
-    const tt = new TennisTable({ events });
+  it("does NOT award when no player is ranked", () => {
+    // The 5-player games without ranking events.
+    const tt = new TennisTable({ events: fivePlayerGames() });
     tt.achievements.calculateAchievements();
 
     for (const id of ["a", "b", "c", "d", "e"]) {
@@ -180,14 +216,10 @@ describe("On the Podium Achievement", () => {
     expect(tt.achievements.getAchievements("c").filter((x) => x.type === "on-the-podium")).toHaveLength(1);
   });
 
-  it("is NOT awarded to an unranked player even if they have the highest Elo", () => {
-    // Five players become ranked through the standard setup (rankedCount
-    // ≥ 5 gate satisfied). Then a fresh Alice plays her first ever game
-    // and beats A — Alice ends up with the highest Elo in the system
-    // (no opponents have lifted hers and her opponent A was the top).
-    // Alice is still unranked (tg=1 < gameLimit), so the pre-match-
-    // ranked rule must block the podium even though her Elo would
-    // naively place her in the top 3.
+  it("is NOT awarded to an unranked player who beats the #1", () => {
+    // Five players are ranked through the standard setup. Then Alice plays
+    // her first game and beats A. Alice has no PLAYER_RANKED event, so she
+    // is not on the leaderboard and gets no podium.
     const events: EventType[] = [
       ...fivePlayerSetup(),
       { time: 6, stream: "alice", type: EventTypeEnum.PLAYER_CREATED, data: { name: "Alice" } },
@@ -201,7 +233,7 @@ describe("On the Podium Achievement", () => {
   });
 
   it("promotes a non-participant to top 3 when the loser of a game drops out", () => {
-    // 6-player double round-robin: A=1, B=2, C=3, D=4, E=5, F=6. After
+    // 6-player double round-robin with sixRanked(): A=1, B=2, C=3, D=4, E=5, F=6. After
     // the setup A, B and C have earned podium; D has not. Then F (the
     // weakest) upsets C three times — C's Elo drops below D's, so D is
     // now rank 3 even though D never played in those upsets. With the
@@ -242,6 +274,7 @@ describe("On the Podium Achievement", () => {
     events.push(game("upset-1", 1000, "f", "c"));
     events.push(game("upset-2", 1001, "f", "c"));
     events.push(game("upset-3", 1002, "f", "c"));
+    events.push(...sixRanked());
 
     const tt = new TennisTable({ events });
     tt.achievements.calculateAchievements();
@@ -259,9 +292,8 @@ describe("On the Podium Achievement", () => {
   });
 
   it("promotes a player to top 3 when a top-3 player is deactivated", () => {
-    // 6 players in a double round-robin (30 games). Standings:
-    //   A=10W  rank 1,  B=8W 2L  rank 2,  C=6W 4L  rank 3,
-    //   D=4W 6L rank 4,  E=2W 8L rank 5,  F=0W 10L rank 6.
+    // 6 players in a double round-robin (30 games) with sixRanked().
+    // Standings: A=1, B=2, C=3, D=4, E=5, F=6.
     // A, B, C earn podium during the setup. C is then deactivated —
     // leaving 5 ranked active players and shifting D into rank 3. D
     // should earn the podium at the time of the deactivation event.
@@ -302,6 +334,7 @@ describe("On the Podium Achievement", () => {
       type: EventTypeEnum.PLAYER_DEACTIVATED,
       data: null,
     });
+    events.push(...sixRanked());
 
     const tt = new TennisTable({ events });
     tt.achievements.calculateAchievements();
@@ -321,9 +354,8 @@ describe("On the Podium Achievement", () => {
 
   it("excludes deactivated players from the ranked count", () => {
     // Same 5-player setup but E is deactivated before any games are
-    // played. E has 8 games on the books but is not a ranked active
-    // player, leaving only 4 ranked active. rankedCount = 4 < 5, so
-    // nobody earns the badge.
+    // played. E has a PLAYER_RANKED event but is not active, so only 4
+    // ranked players are active. 4 < 5, so nobody earns the badge.
     const deactivateE: EventType = {
       time: 50,
       stream: "e",
@@ -331,7 +363,9 @@ describe("On the Podium Achievement", () => {
       data: null,
     };
 
-    const tt = new TennisTable({ events: [...fivePlayerSetup(), deactivateE].sort((a, b) => a.time - b.time) });
+    const tt = new TennisTable({
+      events: [...fivePlayerSetup(), deactivateE].sort((a, b) => a.time - b.time),
+    });
     tt.achievements.calculateAchievements();
 
     for (const id of ["a", "b", "c", "d", "e"]) {

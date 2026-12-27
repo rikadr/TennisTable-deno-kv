@@ -1,4 +1,3 @@
-import { Elo } from "./elo";
 import { EventType } from "./event-store/event-types";
 import { eventsUpTo } from "./event-store/events-up-to";
 import { TennisTable } from "./tennis-table";
@@ -11,8 +10,8 @@ import { TennisTable } from "./tennis-table";
 export type PlayerStandings = {
   /** The place on the overall leaderboard. Undefined for an unranked player. */
   leaderboardRank: number | undefined;
-  /** The Elo, which is the score of the overall leaderboard. Every player has
-   * one, ranked or not. */
+  /** The Elo, which is the score of the overall leaderboard. Undefined for an
+   * unranked player. */
   leaderboardScore: number | undefined;
   /** The score on the leaderboard of the season the game counts towards. */
   seasonScore: number | undefined;
@@ -53,11 +52,11 @@ export function playerStandingsAt(
     .getLeaderboard()
     .rankedPlayers.find((player) => player.id === playerId)?.rank;
 
-  // A player who has played no game yet is not on the leaderboard, but starts
-  // from the initial Elo.
-  const summary = state.leaderboard.getCachedLeaderboardMap().get(playerId);
-  const playerExists = state.eventStore.playersProjector.getPlayer(playerId) !== undefined;
-  standings.leaderboardScore = summary?.elo ?? (playerExists ? Elo.INITIAL_ELO : undefined);
+  // Only a ranked player has a score. A ranked player with no game has the start Elo
+  const start = state.ranking.starts.get(playerId);
+  if (start !== undefined) {
+    standings.leaderboardScore = state.leaderboard.getCachedLeaderboardMap().get(playerId)?.elo ?? start.startElo;
+  }
 
   if (seasonStart === undefined) return standings;
   const season = state.seasons.getSeasons().find((s) => s.start === seasonStart);

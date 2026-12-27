@@ -25,7 +25,6 @@ export abstract class ClientConfig {
   snow: boolean;
   title: string;
   favicon: string;
-  gameLimitForRanked: number;
 
   protected constructor(data: {
     id?: string;
@@ -35,7 +34,6 @@ export abstract class ClientConfig {
     snow?: boolean;
     title: string;
     favicon: string;
-    gameLimitForRanked: number;
   }) {
     this.id = data.id;
     this.name = data.name;
@@ -44,7 +42,6 @@ export abstract class ClientConfig {
     this.snow = data.snow ?? false;
     this.title = data.title;
     this.favicon = data.favicon;
-    this.gameLimitForRanked = data.gameLimitForRanked;
   }
 }
 
@@ -64,16 +61,16 @@ function createClient(slug: string): ClientConfig {
   }
 }
 
-/** Returns a new object on each call, because TennisTable can change the game limit of its copy. */
+/** Returns a new object on each call, so a caller can change its copy. */
 export function getClientConfig(): ClientConfig {
   const tenant = getTenant();
   if (!tenant) {
     return new GuestClient();
   }
 
-  const { slug, name, title, favicon, gameLimitForRanked } = tenant;
+  const { slug, name, title, favicon } = tenant;
   const theme = Object.values(Theme).find((theme) => theme === tenant.theme) ?? Theme.DEFAULT;
-  return { ...createClient(slug), id: slug, name, title, favicon, gameLimitForRanked, theme };
+  return { ...createClient(slug), id: slug, name, title, favicon, theme };
 }
 
 export function themeOrOverrideTheme(theme: Theme): Theme {

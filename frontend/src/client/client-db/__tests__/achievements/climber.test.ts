@@ -1,9 +1,10 @@
+import { rankAtGameCount, rankFromStart } from "../../test-utils/ranking-test-utils";
 import { TennisTable } from "../../tennis-table";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 
 // Climber fires once when a ranked player's current Elo is at least 300
-// above their all-time low — where the low is tracked from the moment
-// the player first becomes ranked and only updates downward.
+// above their all-time low. The low starts at the start Elo when the
+// player becomes ranked (PLAYER_RANKED) and only moves down.
 
 describe("Climber Achievement", () => {
   const createPlayer = (id: string, time: number): EventType => ({
@@ -20,9 +21,9 @@ describe("Climber Achievement", () => {
     data: { playedAt: time, winner, loser },
   });
 
-  // A loses 5 games against fresh opponents (becomes ranked at ~927 Elo),
-  // then plays `winCount` wins against more fresh opponents. With 30 wins
-  // A climbs to ~1257 Elo (~+330 from the all-time low).
+  // With rankFromStart, A starts at 1000 and loses 5 games against new
+  // opponents (low ~927). Then A wins `winCount` games against more new
+  // opponents. With 30 wins, A gets to ~1257 Elo (~+330 from the low).
   const buildClimb = (winCount: number): EventType[] => {
     const events: EventType[] = [createPlayer("a", 1)];
     let t = 100;
@@ -38,7 +39,7 @@ describe("Climber Achievement", () => {
   };
 
   it("awards Climber after climbing 300 Elo from the all-time low", () => {
-    const tt = new TennisTable({ events: buildClimb(30) });
+    const tt = new TennisTable({ events: rankFromStart(buildClimb(30)) });
     tt.achievements.calculateAchievements();
 
     const climber = tt.achievements.getAchievements("a").filter((x) => x.type === "climber");
@@ -46,27 +47,27 @@ describe("Climber Achievement", () => {
   });
 
   it("does NOT fire when the climb is less than 300 Elo", () => {
-    const tt = new TennisTable({ events: buildClimb(10) });
+    const tt = new TennisTable({ events: rankFromStart(buildClimb(10)) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "climber")).toHaveLength(0);
   });
 
   it("does NOT fire for players who never became ranked", () => {
-    // Only 4 games — never crosses gameLimitForRanked.
+    // Only 4 games. A player is ranked at the 5th game, so A is never ranked.
     const events: EventType[] = [createPlayer("a", 1), createPlayer("b", 2)];
     for (let i = 0; i < 4; i++) {
       events.push(game(`g${i}`, 100 + i, "a", "b"));
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 5) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "climber")).toHaveLength(0);
   });
 
   it("tracks current progression as (current Elo − all-time low)", () => {
-    const tt = new TennisTable({ events: buildClimb(10) });
+    const tt = new TennisTable({ events: rankFromStart(buildClimb(10)) });
     tt.achievements.calculateAchievements();
 
     const progression = tt.achievements.getPlayerProgression("a");
@@ -76,23 +77,23 @@ describe("Climber Achievement", () => {
     expect(progression.climber.earned).toBe(0);
   });
 
-  it("progression is 0 for an unranked player (never reached the threshold)", () => {
-    // Only 4 games — A never crossed gameLimitForRanked, so no low recorded.
+  it("progression is 0 for a player who is never ranked", () => {
+    // Only 4 games. A player is ranked at the 5th game, so A is never ranked and has no low.
     const events: EventType[] = [createPlayer("a", 1), createPlayer("b", 2)];
     for (let i = 0; i < 4; i++) {
       events.push(game(`g${i}`, 100 + i, "a", "b"));
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankAtGameCount(events, 5) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getPlayerProgression("a").climber.current).toBe(0);
   });
 
   it("all-time low updates downward when a ranked player drops below it", () => {
-    // A wins 5 games (ranked at ~1073) then loses 5 (drops below 1073).
-    // The recorded low should be the post-loss Elo, not the first-ranked
-    // one. Progression after a partial recovery should reflect that.
+    // A is ranked from the start at 1000. A wins 5 games (~1073), then
+    // loses 5 games and drops below 1000. The low must be the Elo after
+    // the losses, not the start Elo.
     const events: EventType[] = [createPlayer("a", 1)];
     let t = 100;
     for (let i = 0; i < 5; i++) {
@@ -105,12 +106,12 @@ describe("Climber Achievement", () => {
     }
     // After this, A should be roughly back near 1000.
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const summary = tt.achievements.getPlayerProgression("a");
-    // The low must have moved down from the initial ~1073, so the
-    // diff between current and low is < the initial climb (~73).
+    // The low moved down below the start Elo, so the difference between
+    // the current Elo and the low is small.
     expect(summary.climber.current).toBeLessThan(20);
   });
 
@@ -128,7 +129,7 @@ describe("Climber Achievement", () => {
       events.push(game(`gc${i}`, t++, "a", `climb-${i}`));
     }
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "climber")).toHaveLength(1);
@@ -145,7 +146,7 @@ describe("Climber Achievement", () => {
       },
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const progression = tt.achievements.getPlayerProgression("a");

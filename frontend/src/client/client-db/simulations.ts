@@ -115,12 +115,16 @@ export class Simulations {
       pairStats.rewindTo(gameTime);
       const relevantGames = allGames.slice(0, pairStats.gameCount);
       const predictions = new Predictions(this.parent, gameTime, strengths);
-      // A retired player counts as active in their own graph, from the moment they have enough games to be ranked
-      const isRankedAtTime = predictions.getPlayerTotalGames(playerId) >= this.parent.client.gameLimitForRanked;
+      // A retired player counts as active in their own graph, from the moment the player is ranked
+      const isRankedAtTime = predictions.isRanked(playerId);
       const playerIds = predictions.getExpectedScorePlayerIds(isRankedAtTime ? playerId : undefined);
       let elo: number | undefined;
       if (playerIds.includes(playerId)) {
-        const scoresAtTime = Elo.eloCalculator(relevantGames, this.parent.allPlayers);
+        const scoresAtTime = Elo.eloCalculator(
+          relevantGames,
+          this.parent.allPlayers,
+          this.parent.ranking.startsAt(gameTime),
+        );
         elo = this.expectedScores(predictions, playerIds, scoresAtTime).get(playerId);
       }
       workerCallback({

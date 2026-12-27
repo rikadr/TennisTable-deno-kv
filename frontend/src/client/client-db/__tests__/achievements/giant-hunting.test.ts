@@ -1,3 +1,4 @@
+import { rankFromStart } from "../../test-utils/ranking-test-utils";
 import { EventType, EventTypeEnum } from "../../event-store/event-types";
 import { TennisTable } from "../../tennis-table";
 
@@ -6,7 +7,6 @@ import { TennisTable } from "../../tennis-table";
 // counts when the opponent's pre-match rank was better (lower) than the
 // player's own, both were ranked, and the ranked cohort had ≥5 players.
 // Once per day; a new day is a new chase.
-// Default GuestClient has gameLimitForRanked = 5.
 
 describe("Giant Hunting Achievement", () => {
   const createPlayer = (id: string, time: number): EventType => ({
@@ -66,7 +66,7 @@ describe("Giant Hunting Achievement", () => {
       gameAt("h3", new Date(2024, 0, 15, 12).getTime(), "e", "c"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const awards = tt.achievements.getAchievements("e").filter((x) => x.type === "giant-hunting");
@@ -91,7 +91,7 @@ describe("Giant Hunting Achievement", () => {
       gameAt("h3", new Date(2024, 0, 15, 12).getTime(), "e", "a"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const awards = tt.achievements.getAchievements("e").filter((x) => x.type === "giant-hunting");
@@ -109,7 +109,7 @@ describe("Giant Hunting Achievement", () => {
       gameAt("h2", new Date(2024, 0, 15, 11).getTime(), "e", "b"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("e").filter((x) => x.type === "giant-hunting")).toHaveLength(0);
@@ -123,7 +123,7 @@ describe("Giant Hunting Achievement", () => {
       gameAt("h3", new Date(2024, 0, 16, 10).getTime(), "e", "c"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("e").filter((x) => x.type === "giant-hunting")).toHaveLength(0);
@@ -138,7 +138,7 @@ describe("Giant Hunting Achievement", () => {
       gameAt("h3", new Date(2024, 0, 15, 12).getTime(), "a", "e"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("a").filter((x) => x.type === "giant-hunting")).toHaveLength(0);
@@ -153,7 +153,7 @@ describe("Giant Hunting Achievement", () => {
       gameAt("h4", new Date(2024, 0, 15, 13).getTime(), "e", "d"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     const awards = tt.achievements.getAchievements("e").filter((x) => x.type === "giant-hunting");
@@ -179,7 +179,7 @@ describe("Giant Hunting Achievement", () => {
       gameAt("h6", new Date(2024, 0, 17, 12).getTime(), "e", "c"),
     ];
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("e").filter((x) => x.type === "giant-hunting")).toHaveLength(2);
@@ -214,7 +214,7 @@ describe("Giant Hunting Achievement", () => {
     events.push(gameAt("h2", new Date(2024, 0, 15, 11).getTime(), "d", "b"));
     events.push(gameAt("h3", new Date(2024, 0, 15, 12).getTime(), "d", "c"));
 
-    const tt = new TennisTable({ events });
+    const tt = new TennisTable({ events: rankFromStart(events) });
     tt.achievements.calculateAchievements();
 
     expect(tt.achievements.getAchievements("d").filter((x) => x.type === "giant-hunting")).toHaveLength(0);
@@ -235,7 +235,7 @@ describe("Giant Hunting Achievement", () => {
         gameAt("h2", new Date(2024, 0, 15, 11).getTime(), "e", "b"),
       ];
 
-      const tt = new TennisTable({ events });
+      const tt = new TennisTable({ events: rankFromStart(events) });
       tt.achievements.calculateAchievements();
 
       const progression = tt.achievements.getPlayerProgression("e");
@@ -255,7 +255,7 @@ describe("Giant Hunting Achievement", () => {
         gameAt("h2", new Date(2024, 0, 15, 11).getTime(), "e", "b"),
       ];
 
-      const tt = new TennisTable({ events });
+      const tt = new TennisTable({ events: rankFromStart(events) });
       tt.achievements.calculateAchievements();
 
       const progression = tt.achievements.getPlayerProgression("e");

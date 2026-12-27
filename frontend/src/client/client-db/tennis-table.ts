@@ -18,6 +18,7 @@ import { HallOfFameHistory } from "./hall-of-fame-history";
 import { Whr } from "./whr";
 import { GameTags } from "./game-tags";
 import { Wrapped } from "./wrapped";
+import { Ranking } from "./ranking/ranking";
 
 export class TennisTable {
   // --------------------------------------------------------------------------
@@ -45,6 +46,7 @@ export class TennisTable {
   // --------------------------------------------------------------------------
   // Business logic
   // --------------------------------------------------------------------------
+  ranking: Ranking;
   leaderboard: Leaderboard;
   leaderboardChanges: LeaderboardChanges;
   pvp: PVP;
@@ -63,19 +65,12 @@ export class TennisTable {
   gameTags: GameTags;
   wrapped: Wrapped;
 
-  constructor(data: {
-    events: EventType[];
-    gameLimitForRankedOverride?: number;
-    referenceTime?: number;
-    achievements?: AchievementsSource;
-  }) {
+  constructor(data: { events: EventType[]; referenceTime?: number; achievements?: AchievementsSource }) {
     this.events = data.events;
     this.referenceTime = data.referenceTime;
-    if (data.gameLimitForRankedOverride !== undefined) {
-      this.client.gameLimitForRanked = data.gameLimitForRankedOverride;
-    }
     this.eventStore = new EventStore(this);
 
+    this.ranking = new Ranking(this);
     this.leaderboard = new Leaderboard(this);
     this.leaderboardChanges = new LeaderboardChanges(this);
     this.pvp = new PVP(this);
